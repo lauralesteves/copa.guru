@@ -54,10 +54,11 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   query?: Record<string, QueryValue>;
-  /** Sends the access token and refreshes it once on 401. */
+  /**
+   * Sends the access token and refreshes it once on 401. Other statuses,
+   * 403 included, are business responses and never trigger a refresh.
+   */
   auth?: boolean;
-  /** With `auth`, set to false to skip the refresh-and-retry on 401. */
-  retry?: boolean;
   signal?: AbortSignal;
 }
 
@@ -132,7 +133,7 @@ export async function apiRequest<T>(
 
   let res = await send(path, options, token);
 
-  if (res.status === 401 && options.auth && options.retry !== false) {
+  if (res.status === 401 && options.auth) {
     // Another request may have refreshed the session while this one was in
     // flight: reuse that token instead of rotating the refresh token again.
     const current = getAccessToken();
@@ -210,7 +211,6 @@ export const authApi = {
     return apiRequest<LogoutResponseDTO>('/auth/logout', {
       method: 'POST',
       auth: true,
-      retry: false,
     });
   },
   /** GET /auth/me: profile of the authenticated user. */

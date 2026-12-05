@@ -21,11 +21,13 @@ O Vite lê variáveis com prefixo `VITE_` de arquivos `.env*` em `frontend/` (ve
 
 ```bash
 VITE_API_URL=http://localhost:3000
+VITE_GOOGLE_CLIENT_ID=<client-id>.apps.googleusercontent.com
 ```
 
 | Variável | Descrição |
 |-|-|
 | `VITE_API_URL` | URL base da API do backend, sem barra no final. Padrão: `http://localhost:3000` (`make run` do backend). Precisa ser definida no build de produção |
+| `VITE_GOOGLE_CLIENT_ID` | Client ID OAuth 2.0 (tipo "Aplicativo da Web") do Google Cloud, o mesmo `GOOGLE_CLIENT_ID` do backend. Sem ela, o botão "Entrar com Google" aparece desabilitado. Precisa ser definida no build de produção |
 
 ## Comandos
 
@@ -70,7 +72,7 @@ frontend/
 ├── src/
 │   ├── components/
 │   │   ├── 3d/                 # Cenas Three.js (estádio, troféu, partículas)
-│   │   ├── Auth/               # AuthProvider (sessão do usuário)
+│   │   ├── Auth/               # Sessão do usuário, login com Google e callback OAuth
 │   │   ├── Footer/
 │   │   ├── GithubCorner/
 │   │   ├── Globe/              # Globo 3D com as seleções classificadas
@@ -79,7 +81,7 @@ frontend/
 │   │   ├── Knockout/           # Mata-mata: chave 2D/3D, grafo, pódio
 │   │   ├── Legal/              # Política de privacidade e termos de uso
 │   │   ├── Navbar/             # Navegação, menu mobile e seletor de idioma
-│   │   ├── Predictions/        # Palpites e cards compartilháveis
+│   │   ├── Predictions/        # Palpites, cards compartilháveis e página /palpites
 │   │   ├── Stats/              # Gráficos radar de comparação
 │   │   ├── Teams/              # Grade de seleções com filtro por confederação
 │   │   ├── ui/                 # Componentes genéricos (Flag, skeleton, contador)
@@ -87,7 +89,7 @@ frontend/
 │   ├── data/                   # Fetch do JSON e constantes (grupos, partidas, seleções, coordenadas)
 │   ├── hooks/                  # Hooks customizados (dados, palpites, classificação, auth, Konami Code)
 │   ├── i18n/                   # Traduções, contexto de locale e meta tags
-│   ├── lib/                    # API client, tokens de sessão, classificação e chaveamento do mata-mata
+│   ├── lib/                    # API client, tokens de sessão, config do login Google, classificação e mata-mata
 │   ├── types/                  # Tipos TypeScript
 │   ├── App.tsx                 # Rotas
 │   ├── main.tsx                # Entrypoint
@@ -110,15 +112,24 @@ frontend/
 | `/es` | Home em espanhol |
 | `/privacidade` | Política de privacidade |
 | `/termos` | Termos de uso |
+| `/palpites` | Login com Google para visitantes; para usuários logados, placeholder até o formulário de palpites (#37) |
+| `/palpites/callback` | Retorno do login com Google no fluxo por redirecionamento |
 
 As traduções ficam em `src/i18n/translations.ts`. Após o build do Vite, `scripts/generate-html.ts` gera um HTML para cada rota acima com título, descrição e tags Open Graph no idioma correto.
 
 ## API e autenticação
 
 - `src/lib/api.ts`: client HTTP sobre `fetch` nativo. Expõe `apiRequest` e funções por domínio (`authApi`, `leaderboardApi`, `matchesApi`, `predictionsApi`), tipadas com os DTOs do backend em `src/types/api.ts`. Erros viram `ApiError` (com `status` e a mensagem do backend). Os endpoints de palpites (#25) ainda não existem no backend.
-- Requisições autenticadas enviam `Authorization: Bearer <accessToken>`. Em um 401, a sessão é renovada uma única vez via `POST /auth/refresh` (requisições simultâneas compartilham o mesmo refresh) e a requisição é repetida. Se o próprio refresh falhar com 401, a sessão é encerrada.
+- Requisições autenticadas enviam `Authorization: Bearer <accessToken>`. Em um 401, a sessão é renovada uma única vez via `POST /auth/refresh` (requisições simultâneas compartilham o mesmo refresh) e a requisição é repetida. Se o próprio refresh falhar com 401, a sessão é encerrada. Um 403 nunca dispara refresh: é uma resposta de negócio (ex.: palpites de um jogo ainda não finalizado). O `logout()` também passa pelo refresh, para revogar o refresh token no backend mesmo com o access token expirado.
 - `src/lib/tokenStorage.ts`: o access token fica só em memória; o refresh token fica no `localStorage` (`copa-guru-refresh-token`).
 - `src/components/Auth/AuthProvider.tsx` envolve a app em `main.tsx` e restaura a sessão ao carregar a página quando existe refresh token. Nos componentes, use `useAuth()` (`src/hooks/useAuth.ts`): `status`, `user`, `accessToken`, `isAuthenticated`, `login(code, redirectUri?)`, `logout()` e `refresh()`.
+
+### Login com Google
+
+- `GoogleLoginButton` (`src/components/Auth/`) usa `useGoogleLogin` do `@react-oauth/google` com `flow: 'auth-code'`: o clique abre o popup do Google e o `code` retornado é enviado para `POST /auth/google` via `useAuth().login(code)`, com `redirectUri` `postmessage` (valor exigido pelo Google para códigos obtidos no popup).
+- Se o navegador bloquear o popup, o botão cai para o fluxo por redirecionamento: o Google volta para `/palpites/callback` com `code` e `state`, o `state` é conferido com o salvo no `sessionStorage` e o código é trocado com `redirectUri` igual a `<origem>/palpites/callback`.
+- `LoginPage` (logo + botão) redireciona para `/palpites` após o login. Com sessão ativa, a navbar mostra foto, primeiro nome e o botão "Sair".
+- No Google Cloud Console, o client OAuth precisa ter em **Origens JavaScript autorizadas** cada origem do frontend (ex.: `http://localhost:5006`, `https://copa.guru`) e em **URIs de redirecionamento autorizados** `<origem>/palpites/callback` de cada uma delas.
 
 ## CI/CD
 

@@ -12,6 +12,7 @@
     "prepare": "cp ../scripts/pre-push ../.git/hooks/pre-push && chmod +x ../.git/hooks/pre-push"
   },
   "dependencies": {
+    "@react-oauth/google": "^0.13.5",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
     "d3-chord": "^3.0.1",

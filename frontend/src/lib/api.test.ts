@@ -222,12 +222,47 @@ describe('authenticated requests', () => {
     expect(authHeader(calls('/auth/me')[0][1])).toBe('Bearer a2');
   });
 
-  it('does not retry logout on 401', async () => {
-    setTokens({ accessToken: 'expired', refreshToken: 'r1' });
-    mockFetch(() => json(401));
+  it('does not refresh on 403', async () => {
+    setTokens({ accessToken: 'a1', refreshToken: 'r1' });
+    mockFetch(() => json(403, { error: 'match not finished' }));
 
-    await expect(authApi.logout()).rejects.toBeInstanceOf(ApiError);
+    await expect(predictionsApi.listMine()).rejects.toMatchObject({
+      status: 403,
+      message: 'match not finished',
+    });
     expect(calls('/auth/refresh')).toHaveLength(0);
+    expect(calls('/predictions/me')).toHaveLength(1);
+    expect(getAccessToken()).toBe('a1');
+  });
+
+  it('refreshes an expired token so logout reaches the backend', async () => {
+    setTokens({ accessToken: 'expired', refreshToken: 'r1' });
+    mockFetch((url, init) => {
+      if (url.endsWith('/auth/refresh')) {
+        return json(200, { accessToken: 'a2', refreshToken: 'r2' });
+      }
+      return authHeader(init) === 'Bearer a2'
+        ? json(200, { message: 'logged out' })
+        : json(401);
+    });
+
+    await expect(authApi.logout()).resolves.toEqual({ message: 'logged out' });
+    expect(calls('/auth/refresh')).toHaveLength(1);
+    expect(authHeader(calls('/auth/logout')[1][1])).toBe('Bearer a2');
+  });
+
+  it('refreshes before logout when only the refresh token is stored', async () => {
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'r1');
+    mockFetch((url) =>
+      url.endsWith('/auth/refresh')
+        ? json(200, { accessToken: 'a2', refreshToken: 'r2' })
+        : json(200, { message: 'logged out' }),
+    );
+
+    await authApi.logout();
+
+    expect(calls('/auth/logout')).toHaveLength(1);
+    expect(authHeader(calls('/auth/logout')[0][1])).toBe('Bearer a2');
   });
 });
 

@@ -9,6 +9,9 @@ Globals:
       - x86_64
     MemorySize: 256
     Timeout: 10
+    Environment:
+      Variables:
+        CORS_ALLOWED_ORIGINS: !Join [",", !Ref CorsAllowedOrigins]
   Api:
     Auth:
       DefaultAuthorizer: BearerTokenAuthorizer
@@ -27,23 +30,45 @@ Globals:
             Headers:
               - Authorization
             ReauthorizeEvery: 0
-    Cors:
-      AllowMethods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
-      AllowHeaders: "'Content-Type,Authorization'"
-      AllowOrigin: "'*'"
+    # CORS is answered by the Lambdas, not by API Gateway: a mock OPTIONS
+    # integration can only return one fixed Access-Control-Allow-Origin, and
+    # the API serves several origins (CorsAllowedOrigins). CorsPreflightFunction
+    # answers OPTIONS and middlewares.WithCors decorates every response.
+    # Errors raised by API Gateway itself (authorizer denials, unknown routes,
+    # throttling) never reach a Lambda, so they echo the request Origin to let
+    # the frontend read the status (401 triggers the refresh flow, 429 the
+    # retry). This bypasses the allowlist for those bodies on purpose: they
+    # are generic messages with no user data, Access-Control-Allow-Credentials
+    # is never sent and the API authenticates with a Bearer header (no
+    # cookies), so a foreign origin learns nothing it could not get with curl.
+    # THROTTLED is listed explicitly to add Retry-After; it overrides
+    # DEFAULT_4XX for 429s, so it repeats the CORS headers.
     GatewayResponses:
       DEFAULT_4XX:
         ResponseParameters:
           Headers:
-            Access-Control-Allow-Origin: "'*'"
+            Access-Control-Allow-Origin: "method.request.header.Origin"
             Access-Control-Allow-Headers: "'Content-Type,Authorization'"
             Access-Control-Allow-Methods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
+            Vary: "'Origin'"
       DEFAULT_5XX:
         ResponseParameters:
           Headers:
-            Access-Control-Allow-Origin: "'*'"
+            Access-Control-Allow-Origin: "method.request.header.Origin"
             Access-Control-Allow-Headers: "'Content-Type,Authorization'"
             Access-Control-Allow-Methods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
+            Vary: "'Origin'"
+      THROTTLED:
+        StatusCode: "429"
+        ResponseParameters:
+          Headers:
+            Access-Control-Allow-Origin: "method.request.header.Origin"
+            Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            Access-Control-Allow-Methods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
+            Vary: "'Origin'"
+            Retry-After: "'1'"
+        ResponseTemplates:
+          application/json: '{"message":"Too Many Requests"}'
 
 Parameters:
   MongoDBDSN:
@@ -80,9 +105,81 @@ Parameters:
     Description: Name of the calculate_scores worker Lambda invoked by sync_results when a match finishes. Empty disables the invocation (logged and skipped).
     Default: ""
     AllowedPattern: "^[a-zA-Z0-9-_]*$"
+  # API Gateway throttling (token bucket). The "/*" "*" entry is a per-method
+  # default: each route+method gets its own bucket, shared by all clients.
+  # Stage limits cannot exceed the account limit of the region (10,000 rps,
+  # burst 5,000 by default, shared by every API of the account).
+  ApiThrottlingRateLimit:
+    Type: Number
+    Description: Steady-state requests per second allowed on every route (stage default).
+    Default: 100
+    MinValue: 1
+  ApiThrottlingBurstLimit:
+    Type: Number
+    Description: Burst (token bucket size) allowed on every route (stage default).
+    Default: 200
+    MinValue: 1
+  AuthThrottlingRateLimit:
+    Type: Number
+    Description: Requests per second allowed on the public auth routes (POST /auth/google, POST /auth/refresh).
+    Default: 20
+    MinValue: 1
+  AuthThrottlingBurstLimit:
+    Type: Number
+    Description: Burst allowed on the public auth routes.
+    Default: 40
+    MinValue: 1
+  AdminThrottlingRateLimit:
+    Type: Number
+    Description: Requests per second allowed on the admin routes (Basic auth).
+    Default: 2
+    MinValue: 1
+  AdminThrottlingBurstLimit:
+    Type: Number
+    Description: Burst allowed on the admin routes.
+    Default: 5
+    MinValue: 1
+  CorsAllowedOrigins:
+    Type: CommaDelimitedList
+    Description: Origins allowed to call the API from a browser (exact scheme://host[:port], comma separated; "*" allows any origin).
+    Default: "https://copa.guru,https://www.copa.guru,http://localhost:5006"
+  ApiDomainName:
+    Type: String
+    Description: Custom domain for the API (e.g. api.copa.guru). Empty disables the custom domain.
+    Default: ""
+    AllowedPattern: "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*[a-z0-9]([a-z0-9-]*[a-z0-9])?$|^$"
+  ApiCertificateArn:
+    Type: String
+    Description: ARN of an existing ISSUED ACM certificate in us-east-1 covering ApiDomainName. Use it when the DNS is not on Route 53 (e.g. Cloudflare). Empty creates the certificate in the stack, validated through HostedZoneId.
+    Default: ""
+    AllowedPattern: "^arn:aws:acm:us-east-1:[0-9]{12}:certificate/[a-f0-9-]+$|^$"
+  HostedZoneId:
+    Type: String
+    Description: Route 53 public hosted zone of ApiDomainName. When set, the stack validates the certificate and creates the alias record automatically. Empty skips both.
+    Default: ""
+    AllowedPattern: "^Z[A-Z0-9]+$|^$"
+
+Rules:
+  ApiDomainNeedsCertificate:
+    RuleCondition: !Not [!Equals [!Ref ApiDomainName, ""]]
+    Assertions:
+      - Assert: !Or
+          - !Not [!Equals [!Ref ApiCertificateArn, ""]]
+          - !Not [!Equals [!Ref HostedZoneId, ""]]
+        AssertDescription: ApiDomainName requires ApiCertificateArn (existing certificate) or HostedZoneId (certificate validated by the stack).
 
 Conditions:
   HasCalculateScoresFunction: !Not [!Equals [!Ref CalculateScoresFunctionName, ""]]
+  HasApiDomain: !Not [!Equals [!Ref ApiDomainName, ""]]
+  HasApiCertificateArn: !Not [!Equals [!Ref ApiCertificateArn, ""]]
+  HasHostedZone: !Not [!Equals [!Ref HostedZoneId, ""]]
+  CreateApiCertificate: !And
+    - !Condition HasApiDomain
+    - !Condition HasHostedZone
+    - !Not [!Condition HasApiCertificateArn]
+  CreateApiDnsRecord: !And
+    - !Condition HasApiDomain
+    - !Condition HasHostedZone
 
 Resources:
   CopaGuruApi:
@@ -90,6 +187,76 @@ Resources:
     Properties:
       Name: CopaGuruApi
       StageName: Prod
+      # Throttling: "/*" + "*" sets the default limit of every method (each
+      # method has its own bucket); the other entries are stricter per-route
+      # overrides. ResourcePath encodes "/" as "~1" and
+      # must name an existing route, or the stage update fails. The
+      # tests in template_test.go check both.
+      MethodSettings:
+        - ResourcePath: "/*"
+          HttpMethod: "*"
+          ThrottlingRateLimit: !Ref ApiThrottlingRateLimit
+          ThrottlingBurstLimit: !Ref ApiThrottlingBurstLimit
+        - ResourcePath: "/auth~1google"
+          HttpMethod: POST
+          ThrottlingRateLimit: !Ref AuthThrottlingRateLimit
+          ThrottlingBurstLimit: !Ref AuthThrottlingBurstLimit
+        - ResourcePath: "/auth~1refresh"
+          HttpMethod: POST
+          ThrottlingRateLimit: !Ref AuthThrottlingRateLimit
+          ThrottlingBurstLimit: !Ref AuthThrottlingBurstLimit
+        - ResourcePath: "/admin~1matches~1{matchNumber}~1result"
+          HttpMethod: PUT
+          ThrottlingRateLimit: !Ref AdminThrottlingRateLimit
+          ThrottlingBurstLimit: !Ref AdminThrottlingBurstLimit
+
+  # Custom domain (api.copa.guru). Edge-optimized like CopaGuruApi, so the
+  # certificate must live in us-east-1 (the stack region).
+  ApiCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Condition: CreateApiCertificate
+    Properties:
+      DomainName: !Ref ApiDomainName
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Ref ApiDomainName
+          HostedZoneId: !Ref HostedZoneId
+
+  ApiDomain:
+    Type: AWS::ApiGateway::DomainName
+    Condition: HasApiDomain
+    Properties:
+      DomainName: !Ref ApiDomainName
+      CertificateArn: !If [HasApiCertificateArn, !Ref ApiCertificateArn, !Ref ApiCertificate]
+      EndpointConfiguration:
+        Types:
+          - EDGE
+      SecurityPolicy: TLS_1_2
+
+  ApiBasePathMapping:
+    Type: AWS::ApiGateway::BasePathMapping
+    Condition: HasApiDomain
+    Properties:
+      DomainName: !Ref ApiDomain
+      RestApiId: !Ref CopaGuruApi
+      Stage: !Ref CopaGuruApi.Stage
+
+  ApiDnsRecord:
+    Type: AWS::Route53::RecordSetGroup
+    Condition: CreateApiDnsRecord
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      RecordSets:
+        - Name: !Ref ApiDomainName
+          Type: A
+          AliasTarget:
+            DNSName: !GetAtt ApiDomain.DistributionDomainName
+            HostedZoneId: !GetAtt ApiDomain.DistributionHostedZoneId
+        - Name: !Ref ApiDomainName
+          Type: AAAA
+          AliasTarget:
+            DNSName: !GetAtt ApiDomain.DistributionDomainName
+            HostedZoneId: !GetAtt ApiDomain.DistributionHostedZoneId
 
   BearerAuthorizerFunction:
     Type: AWS::Serverless::Function
@@ -119,6 +286,103 @@ Resources:
         Variables:
           ADMIN_USER: !Ref AdminUser
           ADMIN_PASSWORD: !Ref AdminPassword
+
+  # Answers the CORS preflight (OPTIONS) of every route. Add an event here
+  # for each new API path (template_test.go fails otherwise). A single
+  # /{proxy+} OPTIONS route does not work: API Gateway matches the most
+  # specific resource first and does not fall back to another resource when
+  # the method is missing there.
+  CorsPreflightFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-cors-preflight
+      Handler: bootstrap
+      CodeUri: lambdas/api/cors_preflight
+      MemorySize: 128
+      Timeout: 3
+      Events:
+        Health:
+          Type: Api
+          Properties:
+            Path: /health
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        AuthGoogle:
+          Type: Api
+          Properties:
+            Path: /auth/google
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        AuthRefresh:
+          Type: Api
+          Properties:
+            Path: /auth/refresh
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        AuthLogout:
+          Type: Api
+          Properties:
+            Path: /auth/logout
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        AuthMe:
+          Type: Api
+          Properties:
+            Path: /auth/me
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        Leaderboard:
+          Type: Api
+          Properties:
+            Path: /leaderboard
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        LeaderboardUser:
+          Type: Api
+          Properties:
+            Path: /leaderboard/{userId}
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        Matches:
+          Type: Api
+          Properties:
+            Path: /matches
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        Match:
+          Type: Api
+          Properties:
+            Path: /matches/{matchNumber}
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        AdminMatchResult:
+          Type: Api
+          Properties:
+            Path: /admin/matches/{matchNumber}/result
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
 
   HealthFunction:
     Type: AWS::Serverless::Function
@@ -399,5 +663,13 @@ Resources:
 
 Outputs:
   ApiUrl:
-    Description: API Gateway URL
-    Value: "https://api.copa.guru"
+    Description: Default API Gateway URL (execute-api)
+    Value: !Sub "https://${CopaGuruApi}.execute-api.${AWS::Region}.amazonaws.com/Prod"
+  ApiDomainUrl:
+    Condition: HasApiDomain
+    Description: API URL on the custom domain
+    Value: !Sub "https://${ApiDomainName}"
+  ApiDomainTarget:
+    Condition: HasApiDomain
+    Description: Target of the custom domain DNS record (CNAME when the DNS is outside Route 53)
+    Value: !GetAtt ApiDomain.DistributionDomainName

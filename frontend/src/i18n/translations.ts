@@ -156,6 +156,24 @@ export interface Translations {
     silver: string;
     bronze: string;
   };
+  auth: {
+    signInWithGoogle: string;
+    signingIn: string;
+    loginTitle: string;
+    loginSubtitle: string;
+    legalPrefix: string;
+    legalAnd: string;
+    notConfigured: string;
+    errorGeneric: string;
+    errorCancelled: string;
+    callbackLoading: string;
+    callbackError: string;
+    tryAgain: string;
+    logout: string;
+    greeting: string;
+    avatarAlt: string;
+    predictionsSoon: string;
+  };
   scrollTop: string;
   alternates: AlternateSite[];
 }
@@ -164,7 +182,8 @@ export const translations: Record<Locale, Translations> = {
   pt: {
     lang: 'pt-BR',
     siteTitle: 'Copa.Guru',
-    metaDescription: 'O jogo que poucos enxergam. Copa.Guru usa dados e inteligência para revelar o que realmente importa em cada partida.',
+    metaDescription:
+      'O jogo que poucos enxergam. Copa.Guru usa dados e inteligência para revelar o que realmente importa em cada partida.',
     nav: {
       groups: 'Grupos',
       knockout: 'Mata-Mata',
@@ -312,6 +331,25 @@ export const translations: Record<Locale, Translations> = {
       silver: 'Prata',
       bronze: 'Bronze',
     },
+    auth: {
+      signInWithGoogle: 'Entrar com Google',
+      signingIn: 'Entrando...',
+      loginTitle: 'Entre para palpitar',
+      loginSubtitle:
+        'Use sua conta Google para salvar seus palpites e disputar o ranking do Copa.Guru.',
+      legalPrefix: 'Ao entrar, você concorda com os',
+      legalAnd: 'e a',
+      notConfigured: 'Login com Google indisponível no momento.',
+      errorGeneric: 'Não foi possível entrar. Tente novamente.',
+      errorCancelled: 'Login cancelado.',
+      callbackLoading: 'Finalizando login...',
+      callbackError: 'Não foi possível concluir o login com Google.',
+      tryAgain: 'Tentar novamente',
+      logout: 'Sair',
+      greeting: 'Olá, %name!',
+      avatarAlt: 'Foto de %name',
+      predictionsSoon: 'O formulário de palpites chega em breve.',
+    },
     scrollTop: 'Voltar ao topo',
     alternates: [
       { locale: 'pt', flag: '/images/flags/48/BRA.png', label: 'Português' },
@@ -323,7 +361,8 @@ export const translations: Record<Locale, Translations> = {
   en: {
     lang: 'en',
     siteTitle: 'Copa.Guru',
-    metaDescription: 'The game few can see. Copa.Guru uses data and intelligence to reveal what truly matters in every match.',
+    metaDescription:
+      'The game few can see. Copa.Guru uses data and intelligence to reveal what truly matters in every match.',
     nav: {
       groups: 'Groups',
       knockout: 'Knockout',
@@ -471,6 +510,25 @@ export const translations: Record<Locale, Translations> = {
       silver: 'Silver',
       bronze: 'Bronze',
     },
+    auth: {
+      signInWithGoogle: 'Sign in with Google',
+      signingIn: 'Signing in...',
+      loginTitle: 'Sign in to predict',
+      loginSubtitle:
+        'Use your Google account to save your predictions and compete in the Copa.Guru ranking.',
+      legalPrefix: 'By signing in, you agree to the',
+      legalAnd: 'and the',
+      notConfigured: 'Google sign-in is unavailable right now.',
+      errorGeneric: 'Could not sign in. Please try again.',
+      errorCancelled: 'Sign-in cancelled.',
+      callbackLoading: 'Finishing sign-in...',
+      callbackError: 'Could not complete the Google sign-in.',
+      tryAgain: 'Try again',
+      logout: 'Sign out',
+      greeting: 'Hi, %name!',
+      avatarAlt: 'Photo of %name',
+      predictionsSoon: 'The predictions form is coming soon.',
+    },
     scrollTop: 'Back to top',
     alternates: [
       { locale: 'pt', flag: '/images/flags/48/BRA.png', label: 'Português' },
@@ -482,7 +540,8 @@ export const translations: Record<Locale, Translations> = {
   es: {
     lang: 'es',
     siteTitle: 'Copa.Guru',
-    metaDescription: 'El juego que pocos ven. Copa.Guru usa datos e inteligencia para revelar lo que realmente importa en cada partido.',
+    metaDescription:
+      'El juego que pocos ven. Copa.Guru usa datos e inteligencia para revelar lo que realmente importa en cada partido.',
     nav: {
       groups: 'Grupos',
       knockout: 'Eliminatorias',
@@ -562,7 +621,8 @@ export const translations: Record<Locale, Translations> = {
       title: 'PRONÓSTICOS',
       subtitle: 'Haz tus pronósticos y comparte',
       progress: 'Progreso de pronósticos',
-      instruction: 'e ingresa marcadores en la pestaña "Partidos" de cada grupo',
+      instruction:
+        'e ingresa marcadores en la pestaña "Partidos" de cada grupo',
       goToGroups: 'Ir a Fase de Grupos',
       whoWins: '¿QUIÉN SERÁ EL CAMPEÓN?',
       yourPick: 'Tu pronóstico de campeón',
@@ -630,6 +690,26 @@ export const translations: Record<Locale, Translations> = {
       gold: 'Oro',
       silver: 'Plata',
       bronze: 'Bronce',
+    },
+    auth: {
+      signInWithGoogle: 'Entrar con Google',
+      signingIn: 'Entrando...',
+      loginTitle: 'Entra para pronosticar',
+      loginSubtitle:
+        'Usa tu cuenta de Google para guardar tus pronósticos y competir en el ranking de Copa.Guru.',
+      legalPrefix: 'Al entrar, aceptas los',
+      legalAnd: 'y la',
+      notConfigured:
+        'El inicio de sesión con Google no está disponible en este momento.',
+      errorGeneric: 'No se pudo iniciar sesión. Inténtalo de nuevo.',
+      errorCancelled: 'Inicio de sesión cancelado.',
+      callbackLoading: 'Finalizando inicio de sesión...',
+      callbackError: 'No se pudo completar el inicio de sesión con Google.',
+      tryAgain: 'Intentar de nuevo',
+      logout: 'Salir',
+      greeting: '¡Hola, %name!',
+      avatarAlt: 'Foto de %name',
+      predictionsSoon: 'El formulario de pronósticos llegará pronto.',
     },
     scrollTop: 'Volver arriba',
     alternates: [
