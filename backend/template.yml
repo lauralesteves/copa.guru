@@ -20,6 +20,13 @@ Globals:
             Headers:
               - Authorization
             ReauthorizeEvery: 0
+        BasicAuthorizer:
+          FunctionPayloadType: REQUEST
+          FunctionArn: !GetAtt BasicAuthorizerFunction.Arn
+          Identity:
+            Headers:
+              - Authorization
+            ReauthorizeEvery: 0
     Cors:
       AllowMethods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
       AllowHeaders: "'Content-Type,Authorization'"
@@ -60,6 +67,14 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
+  AdminUser:
+    Type: String
+    NoEcho: true
+    Default: ""
+  AdminPassword:
+    Type: String
+    NoEcho: true
+    Default: ""
   CalculateScoresFunctionName:
     Type: String
     Description: Name of the calculate_scores worker Lambda invoked by sync_results when a match finishes. Empty disables the invocation (logged and skipped).
@@ -89,6 +104,21 @@ Resources:
       Environment:
         Variables:
           AUTH_JWT_SECRET: !Ref JWTSecret
+
+  BasicAuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-basic-authorizer
+      Handler: bootstrap
+      CodeUri: lambdas/auth/basic_authorizer
+      MemorySize: 128
+      Timeout: 5
+      Environment:
+        Variables:
+          ADMIN_USER: !Ref AdminUser
+          ADMIN_PASSWORD: !Ref AdminPassword
 
   HealthFunction:
     Type: AWS::Serverless::Function
@@ -248,6 +278,73 @@ Resources:
             RestApiId: !Ref CopaGuruApi
             Auth:
               Authorizer: NONE
+
+  ListMatchesFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-matches-list
+      Handler: bootstrap
+      CodeUri: lambdas/api/matches/list
+      Environment:
+        Variables:
+          MONGODB_DSN: !Ref MongoDBDSN
+          MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /matches
+            Method: get
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+
+  GetMatchFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-matches-get
+      Handler: bootstrap
+      CodeUri: lambdas/api/matches/get
+      Environment:
+        Variables:
+          MONGODB_DSN: !Ref MongoDBDSN
+          MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /matches/{matchNumber}
+            Method: get
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+
+  UpdateMatchResultFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-admin-matches-update-result
+      Handler: bootstrap
+      CodeUri: lambdas/api/matches/update_result
+      Timeout: 30
+      Environment:
+        Variables:
+          MONGODB_DSN: !Ref MongoDBDSN
+          MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /admin/matches/{matchNumber}/result
+            Method: put
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: BasicAuthorizer
 
   SyncResultsFunction:
     Type: AWS::Serverless::Function
