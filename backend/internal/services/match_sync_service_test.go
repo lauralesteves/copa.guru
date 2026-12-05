@@ -18,7 +18,7 @@ var syncKickoff = time.Date(2026, 6, 11, 19, 0, 0, 0, time.UTC)
 
 func strPtr(v string) *string { return &v }
 
-func externalMatch(id int, stage, status, home, away string, date time.Time) *football_data.ExternalMatch {
+func syncExternalMatch(id int, stage, status, home, away string, date time.Time) *football_data.ExternalMatch {
 	e := &football_data.ExternalMatch{
 		ID:       id,
 		UTCDate:  date,
@@ -87,16 +87,16 @@ func TestSyncMatches_LinksStoredMatches(t *testing.T) {
 	client.EXPECT().GetWorldCupMatches(gomock.Any()).Return([]*football_data.ExternalMatch{
 		// Already linked: moved one hour, now live with a score.
 		func() *football_data.ExternalMatch {
-			e := externalMatch(100, "GROUP_STAGE", "IN_PLAY", "MEX", "RSA", syncKickoff.Add(time.Hour))
+			e := syncExternalMatch(100, "GROUP_STAGE", "IN_PLAY", "MEX", "RSA", syncKickoff.Add(time.Hour))
 			e.Score.FullTime = football_data.ScorePair{Home: intPtr(1), Away: intPtr(0)}
 			return e
 		}(),
 		// Linked by teams, in the other order, kickoff moved.
-		externalMatch(101, "GROUP_STAGE", "TIMED", "CZE", "KOR", syncKickoff),
+		syncExternalMatch(101, "GROUP_STAGE", "TIMED", "CZE", "KOR", syncKickoff),
 		// Undecided knockout slot: linked by kickoff.
-		externalMatch(173, "LAST_32", "TIMED", "", "", syncKickoff.Add(400*time.Hour)),
+		syncExternalMatch(173, "LAST_32", "TIMED", "", "", syncKickoff.Add(400*time.Hour)),
 		// Finished in the API: status left to sync_results.
-		externalMatch(103, "GROUP_STAGE", "FINISHED", "CAN", "BIH", syncKickoff.Add(24*time.Hour)),
+		syncExternalMatch(103, "GROUP_STAGE", "FINISHED", "CAN", "BIH", syncKickoff.Add(24*time.Hour)),
 	}, nil)
 	repo.EXPECT().FindAll(models.MatchFilters{}).Return([]*models.Match{linked, byTeams, byKickoff, finished}, nil)
 	writes := captureWrites(repo, 0, 4)
@@ -146,9 +146,9 @@ func TestSyncMatches_SkipsAmbiguousAndUnknown(t *testing.T) {
 		storedMatch(2, models.StageGroup, "KOR", "CZE", syncKickoff),
 	}
 	client.EXPECT().GetWorldCupMatches(gomock.Any()).Return([]*football_data.ExternalMatch{
-		externalMatch(100, "GROUP_STAGE", "TIMED", "BRA", "MAR", syncKickoff),
-		externalMatch(101, "GROUP_STAGE", "UNKNOWN", "MEX", "RSA", syncKickoff),
-		externalMatch(102, "GROUP_STAGE", "TIMED", "KOR", "CZE", syncKickoff),
+		syncExternalMatch(100, "GROUP_STAGE", "TIMED", "BRA", "MAR", syncKickoff),
+		syncExternalMatch(101, "GROUP_STAGE", "UNKNOWN", "MEX", "RSA", syncKickoff),
+		syncExternalMatch(102, "GROUP_STAGE", "TIMED", "KOR", "CZE", syncKickoff),
 	}, nil)
 	repo.EXPECT().FindAll(models.MatchFilters{}).Return(stored, nil)
 	writes := captureWrites(repo, 0, 1)
@@ -170,8 +170,8 @@ func TestSyncMatches_EmptyCollectionNeverInserts(t *testing.T) {
 	client, repo, svc := setupMatchSync(t)
 
 	client.EXPECT().GetWorldCupMatches(gomock.Any()).Return([]*football_data.ExternalMatch{
-		externalMatch(100, "GROUP_STAGE", "TIMED", "MEX", "RSA", syncKickoff),
-		externalMatch(101, "GROUP_STAGE", "FINISHED", "CAN", "BIH", syncKickoff.Add(2*time.Hour)),
+		syncExternalMatch(100, "GROUP_STAGE", "TIMED", "MEX", "RSA", syncKickoff),
+		syncExternalMatch(101, "GROUP_STAGE", "FINISHED", "CAN", "BIH", syncKickoff.Add(2*time.Hour)),
 	}, nil)
 	repo.EXPECT().FindAll(models.MatchFilters{}).Return([]*models.Match{}, nil)
 	writes := captureWrites(repo, 0, 0)

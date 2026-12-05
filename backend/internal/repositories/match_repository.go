@@ -28,6 +28,7 @@ type MatchRepository interface {
 
 	UpsertByMatchNumber(match *models.Match) error
 	UpdateResult(matchNumber, goals1, goals2 int, status models.MatchStatus) error
+	UpdateStatus(matchNumber int, status models.MatchStatus) error
 	BulkUpsert(matches []*models.Match) (inserted, updated int, err error)
 	BulkSyncExternal(matches []*models.Match) (inserted, updated int, err error)
 }
@@ -188,6 +189,29 @@ func (r *matchRepository) UpdateResult(matchNumber, goals1, goals2 int, status m
 			"status":    status,
 			"updatedAt": time.Now(),
 		}},
+	)
+	if err != nil {
+		return err
+	}
+	if result.MatchedCount == 0 {
+		return ErrMatchNotFound
+	}
+	return nil
+}
+
+// UpdateStatus sets the status of a match and clears its score, for statuses
+// that carry none (SCHEDULED, POSTPONED, CANCELLED). It returns
+// ErrMatchNotFound when no match has the given number.
+func (r *matchRepository) UpdateStatus(matchNumber int, status models.MatchStatus) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	result, err := r.collection.UpdateOne(ctx,
+		bson.M{"matchNumber": matchNumber},
+		bson.M{
+			"$set":   bson.M{"status": status, "updatedAt": time.Now()},
+			"$unset": bson.M{"goals1": "", "goals2": ""},
+		},
 	)
 	if err != nil {
 		return err
