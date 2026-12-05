@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LanguageFlag } from './LanguageFlag';
 import { NavLinks } from './NavLinks';
 import { SocialIcons } from './SocialIcons';
+import { UserMenu } from './UserMenu';
 
 function HamburgerIcon() {
   return (
@@ -35,10 +36,11 @@ export function MobileMenu() {
 
       <div
         className={`absolute top-full left-0 right-0 bg-copa-dark/95 backdrop-blur-md overflow-hidden transition-all duration-300 ease-in-out ${
-          isOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
+          isOpen ? 'max-h-[32rem] opacity-100' : 'max-h-0 opacity-0'
         }`}
       >
         <div className="px-6 py-5 flex flex-col gap-4">
+          <UserMenu onNavigate={() => setIsOpen(false)} />
           <NavLinks vertical onNavigate={() => setIsOpen(false)} />
           <div className="border-t border-white/20 pt-4 flex items-center gap-4">
             <SocialIcons />
