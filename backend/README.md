@@ -19,21 +19,42 @@ Os comandos que acessam o banco (`db:*`, `seed`, `local-user`) leem as variávei
 cp .env.example .env
 ```
 
+Variáveis presentes no `.env.example`:
+
 | Variável | Descrição |
 |-|-|
 | `MONGODB_DSN` | String de conexão do MongoDB |
 | `MONGODB_DATABASE_NAME` | Nome do banco (padrão `copa-guru`) |
 | `AUTH_JWT_SECRET` | Segredo usado para assinar os JWTs |
+| `AWS_REGION` | Região AWS |
+| `HOSTED_ZONE_ID` | Reservada; ainda não é lida pelo código |
+| `S3_STATIC_BUCKET` | Reservada; ainda não é lida pelo código |
+| `CLOUDFRONT_STATIC_URL` | Reservada; ainda não é lida pelo código |
+
+Variáveis lidas pelo código que não estão no `.env.example` (adicione ao `.env` se precisar delas):
+
+| Variável | Descrição |
+|-|-|
 | `GOOGLE_CLIENT_ID` | Client ID do Google OAuth2 |
 | `GOOGLE_CLIENT_SECRET` | Client secret do Google OAuth2 |
 | `FOOTBALL_DATA_API_KEY` | Chave da API football-data.org |
-| `AWS_REGION` | Região AWS |
 
 Nunca versione o `.env` nem coloque credenciais reais em exemplos.
 
 O `docker-compose.yml` expõe o MongoDB na porta `27018` do host (`27017` dentro do container). Se for usar o container local, ajuste `MONGODB_DSN` para `mongodb://localhost:27018`.
 
-Ao rodar com `sam local`, as Lambdas recebem as variáveis pelos parâmetros do `template.yml` (`MongoDBDSN`, `MongoDBDatabaseName`, `JWTSecret`, `GoogleClientID`, `GoogleClientSecret`, `FootballDataAPIKey`). Os valores locais padrão ficam em `samconfig.toml`, na seção `[default.local_start_api]`.
+### Variáveis no `sam local`
+
+Ao rodar com `sam local`, as Lambdas **não** leem o `.env`. Elas recebem as variáveis pelos parâmetros do `template.yml` (`MongoDBDSN`, `MongoDBDatabaseName`, `JWTSecret`, `GoogleClientID`, `GoogleClientSecret`, `FootballDataAPIKey`). O `samconfig.toml`, na seção `[default.local_start_api]`, sobrescreve apenas `MongoDBDSN` (`mongodb://localhost:27017`) e `MongoDBDatabaseName` (`copa-guru`); os demais usam os valores padrão do próprio `template.yml`.
+
+Cada Lambda roda em um container Docker, onde `localhost` é o próprio container e não a sua máquina. Para que a API local alcance o MongoDB do Docker Compose (porta `27018` do host), passe o DSN apontando para o host:
+
+```bash
+make build
+sam local start-api --parameter-overrides MongoDBDSN=mongodb://host.docker.internal:27018
+```
+
+Outra opção é editar `parameter_overrides` em `[default.local_start_api]` no `samconfig.toml` localmente, sem versionar a mudança. Com o valor atual do `samconfig.toml`, `make run` sobe a API, mas os endpoints que acessam o banco falham.
 
 ## Comandos
 
@@ -61,13 +82,14 @@ A partir da raiz do repositório também existem atalhos com prefixo `backend-` 
 ### Fluxo local típico
 
 ```bash
-cp .env.example .env    # e ajuste MONGODB_DSN se usar o container
+cp .env.example .env    # ajuste MONGODB_DSN para mongodb://localhost:27018
 make up
 make db:init
 make db:indexes
 make seed
 make local-user CREDS=usuario@example.com:senha-local
-make run
+make build
+sam local start-api --parameter-overrides MongoDBDSN=mongodb://host.docker.internal:27018
 ```
 
 A API fica disponível em [http://localhost:3000](http://localhost:3000). Health check: `GET /health`.
@@ -127,3 +149,10 @@ Os testes ficam ao lado do código (`*_test.go`). Os mocks (`*_mock.go`) são ge
 ## Deploy
 
 O deploy é feito pelo GitHub Actions (`.github/workflows/backend-deploy.yml`): merges na `main` executam `sam build && sam deploy`. Pull requests que alteram `backend/` disparam o workflow `backend-build.yml`, que roda `go build` e os testes.
+
+## Inconsistências conhecidas
+
+- O `docker-compose.yml` publica o MongoDB na porta `27018` do host, mas `.env.example` e `samconfig.toml` usam `27017`.
+- O `samconfig.toml` aponta o `sam local` para `mongodb://localhost:27017`, que dentro do container da Lambda não alcança o MongoDB do host. Use o override descrito em [Variáveis no `sam local`](#variáveis-no-sam-local).
+- O `docker-compose.yml` monta `./scripts/init-mongo.js`, arquivo que não existe. Use `make db:init` e `make db:indexes`.
+- `make backend-deploy` (raiz) chama um target `deploy` que não existe no `backend/Makefile`. O deploy é feito pelo GitHub Actions.
