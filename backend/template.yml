@@ -75,14 +75,14 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
-  CalculateScoresFunctionName:
+  RebuildLeaderboardFunctionName:
     Type: String
-    Description: Name of the calculate_scores worker Lambda invoked by sync_results when a match finishes. Empty disables the invocation (logged and skipped).
+    Description: Name of the rebuild_leaderboard worker Lambda invoked by calculate_scores after a match is scored. Empty disables the invocation (logged and skipped).
     Default: ""
     AllowedPattern: "^[a-zA-Z0-9-_]*$"
 
 Conditions:
-  HasCalculateScoresFunction: !Not [!Equals [!Ref CalculateScoresFunctionName, ""]]
+  HasRebuildLeaderboardFunction: !Not [!Equals [!Ref RebuildLeaderboardFunctionName, ""]]
 
 Resources:
   CopaGuruApi:
@@ -360,19 +360,37 @@ Resources:
           MONGODB_DSN: !Ref MongoDBDSN
           MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
           FOOTBALL_DATA_API_KEY: !Ref FootballDataAPIKey
-          CALCULATE_SCORES_FUNCTION: !Ref CalculateScoresFunctionName
+          CALCULATE_SCORES_FUNCTION: !Ref CalculateScoresFunction
       Policies:
-        - !If
-          - HasCalculateScoresFunction
-          - LambdaInvokePolicy:
-              FunctionName: !Ref CalculateScoresFunctionName
-          - !Ref AWS::NoValue
+        - LambdaInvokePolicy:
+            FunctionName: !Ref CalculateScoresFunction
       Events:
         Schedule:
           Type: Schedule
           Properties:
             Schedule: rate(5 minutes)
             Description: Sync live and finished match results from football-data.org
+
+  CalculateScoresFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-worker-calculate-scores
+      Handler: bootstrap
+      CodeUri: lambdas/workers/calculate_scores
+      Timeout: 15
+      Environment:
+        Variables:
+          MONGODB_DSN: !Ref MongoDBDSN
+          MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
+          REBUILD_LEADERBOARD_FUNCTION: !Ref RebuildLeaderboardFunctionName
+      Policies:
+        - !If
+          - HasRebuildLeaderboardFunction
+          - LambdaInvokePolicy:
+              FunctionName: !Ref RebuildLeaderboardFunctionName
+          - !Ref AWS::NoValue
 
   SyncMatchesFunction:
     Type: AWS::Serverless::Function
