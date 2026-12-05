@@ -21,7 +21,7 @@ func NewLeaderboardController(leaderboardService services.LeaderboardService) *L
 //
 // Query Parameters:
 //   - limit: max results per page (default: 20, max: 100)
-//   - offset: number of results to skip (default: 0)
+//   - offset: number of results to skip (default: 0, no upper bound; invalid or negative -> 0)
 //
 // Responses:
 //   - 200: { entries: LeaderboardEntryDTO[], total: int }
@@ -30,7 +30,7 @@ func NewLeaderboardController(leaderboardService services.LeaderboardService) *L
 // Authentication: None
 func (c *LeaderboardController) GetLeaderboard(request events.APIGatewayProxyRequest) (events.APIGatewayProxyResponse, error) {
 	limit := middlewares.GetQueryStringInt(request, "limit", 20)
-	offset := middlewares.GetQueryStringInt(request, "offset", 0)
+	offset := middlewares.GetQueryStringOffset(request, "offset")
 
 	entries, total, err := c.leaderboardService.GetLeaderboard(limit, offset)
 	if err != nil {

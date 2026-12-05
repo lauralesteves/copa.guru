@@ -11,14 +11,35 @@ const template = readFileSync(join(DIST, 'index.html'), 'utf-8');
 interface Route {
   path: string;
   locale: Locale;
+  /** Page title; defaults to the site title of the locale. */
+  title?: (t: (typeof translations)[Locale]) => string;
 }
+
+const leaderboardTitle: Route['title'] = (t) => t.leaderboard.pageTitle;
 
 const routes: Route[] = [
   { path: 'index.html', locale: 'pt' },
   { path: 'privacidade/index.html', locale: 'pt' },
   { path: 'termos/index.html', locale: 'pt' },
+  { path: 'palpites/index.html', locale: 'pt' },
+  { path: 'palpites/callback/index.html', locale: 'pt' },
+  {
+    path: 'palpites/leaderboard/index.html',
+    locale: 'pt',
+    title: leaderboardTitle,
+  },
   { path: 'en/index.html', locale: 'en' },
+  {
+    path: 'en/palpites/leaderboard/index.html',
+    locale: 'en',
+    title: leaderboardTitle,
+  },
   { path: 'es/index.html', locale: 'es' },
+  {
+    path: 'es/palpites/leaderboard/index.html',
+    locale: 'es',
+    title: leaderboardTitle,
+  },
 ];
 
 for (const route of routes) {
@@ -28,7 +49,7 @@ for (const route of routes) {
 
   const html = template
     .replace(/%LANG%/g, t.lang)
-    .replace(/%TITLE%/g, t.siteTitle)
+    .replace(/%TITLE%/g, route.title ? route.title(t) : t.siteTitle)
     .replace(/%DESCRIPTION%/g, t.metaDescription)
     .replace(/%URL%/g, url);
 

@@ -9,11 +9,14 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 )
 
-var CorsHeaders = map[string]string{
-	"Content-Type":                 "application/json",
-	"Access-Control-Allow-Origin":  "*",
-	"Access-Control-Allow-Headers": "Content-Type,Authorization",
-	"Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+// defaultHeaders returns a fresh header map for every response. The
+// Access-Control-Allow-Origin header is set per request by WithCors.
+func defaultHeaders() map[string]string {
+	return map[string]string{
+		"Content-Type":                 "application/json",
+		"Access-Control-Allow-Headers": corsAllowHeaders,
+		"Access-Control-Allow-Methods": corsAllowMethods,
+	}
 }
 
 func GetId(request events.APIGatewayProxyRequest) string {
@@ -55,10 +58,21 @@ func GetQueryStringInt(request events.APIGatewayProxyRequest, param string, defa
 	return result
 }
 
+// GetQueryStringOffset parses a pagination offset: any integer >= 0, with no
+// upper bound. Missing, invalid or negative values fall back to 0.
+func GetQueryStringOffset(request events.APIGatewayProxyRequest, param string) int64 {
+	if value := GetQueryString(request, param); value != "" {
+		if parsed, err := strconv.ParseInt(value, 10, 64); err == nil && parsed >= 0 {
+			return parsed
+		}
+	}
+	return 0
+}
+
 func SuccessResponse(data interface{}, statusCode int) events.APIGatewayProxyResponse {
 	resp := events.APIGatewayProxyResponse{
 		StatusCode: statusCode,
-		Headers:    CorsHeaders,
+		Headers:    defaultHeaders(),
 	}
 	if data != nil {
 		body, _ := json.Marshal(data)
@@ -71,7 +85,7 @@ func BadRequestResponse(errs []string) events.APIGatewayProxyResponse {
 	body, _ := json.Marshal(map[string]interface{}{"errors": errs})
 	return events.APIGatewayProxyResponse{
 		StatusCode: http.StatusBadRequest,
-		Headers:    CorsHeaders,
+		Headers:    defaultHeaders(),
 		Body:       string(body),
 	}
 }
@@ -81,7 +95,7 @@ func NotFoundResponse(entity string) events.APIGatewayProxyResponse {
 	return events.APIGatewayProxyResponse{
 		StatusCode: http.StatusNotFound,
 		Body:       string(body),
-		Headers:    CorsHeaders,
+		Headers:    defaultHeaders(),
 	}
 }
 
@@ -90,7 +104,7 @@ func UnauthorizedResponse() events.APIGatewayProxyResponse {
 	return events.APIGatewayProxyResponse{
 		StatusCode: http.StatusUnauthorized,
 		Body:       string(body),
-		Headers:    CorsHeaders,
+		Headers:    defaultHeaders(),
 	}
 }
 
@@ -99,7 +113,7 @@ func ForbiddenResponse(message string) events.APIGatewayProxyResponse {
 	return events.APIGatewayProxyResponse{
 		StatusCode: http.StatusForbidden,
 		Body:       string(body),
-		Headers:    CorsHeaders,
+		Headers:    defaultHeaders(),
 	}
 }
 
@@ -108,7 +122,7 @@ func ServiceErrorResponse(svcErr *ServiceError) events.APIGatewayProxyResponse {
 	return events.APIGatewayProxyResponse{
 		StatusCode: int(svcErr.Code),
 		Body:       string(body),
-		Headers:    CorsHeaders,
+		Headers:    defaultHeaders(),
 	}
 }
 
@@ -121,6 +135,6 @@ func HandleServiceError(err error) events.APIGatewayProxyResponse {
 	return events.APIGatewayProxyResponse{
 		StatusCode: http.StatusInternalServerError,
 		Body:       string(body),
-		Headers:    CorsHeaders,
+		Headers:    defaultHeaders(),
 	}
 }

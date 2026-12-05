@@ -4,6 +4,7 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/lauralesteves/copa-guru-backend/internal/config"
 	"github.com/lauralesteves/copa-guru-backend/internal/controllers"
+	"github.com/lauralesteves/copa-guru-backend/internal/middlewares"
 	"github.com/lauralesteves/copa-guru-backend/internal/repositories"
 	"github.com/lauralesteves/copa-guru-backend/internal/services"
 )
@@ -15,5 +16,5 @@ func main() {
 	matchSvc := services.NewMatchService(matchRepo, predictionRepo)
 
 	ctrl := controllers.NewMatchController(matchSvc)
-	lambda.Start(ctrl.GetMatch)
+	lambda.Start(middlewares.WithCors(ctrl.GetMatch))
 }
