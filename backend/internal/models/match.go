@@ -108,3 +108,44 @@ func (d *MatchDetail) ToDTO() *MatchDetailDTO {
 	}
 	return dto
 }
+
+// Score bounds accepted for a manually entered result.
+const (
+	MinGoals = 0
+	MaxGoals = 99
+)
+
+// RequiresScore reports whether a match in this status must carry a score:
+// a LIVE match shows the current one and a FINISHED match the final one.
+func (s MatchStatus) RequiresScore() bool {
+	return s == MatchStatusLive || s == MatchStatusFinished
+}
+
+// MatchResultUpdate is a manual change to a match result. Goals are nil when
+// the status carries no score. Recalculate asks for prediction points and the
+// leaderboard to be recalculated after the update.
+type MatchResultUpdate struct {
+	Goals1      *int
+	Goals2      *int
+	Status      MatchStatus
+	Recalculate bool
+}
+
+// MatchResultOutcome is the updated match and, when a recalculation was
+// requested, the scoring summary.
+type MatchResultOutcome struct {
+	Match *Match
+	Score *ScoreResult
+}
+
+func (o *MatchResultOutcome) ToDTO() *MatchResultDTO {
+	dto := &MatchResultDTO{Match: o.Match.ToDTO()}
+	if o.Score != nil {
+		dto.Recalculation = &RecalculationDTO{
+			Total:          o.Score.Total,
+			ExactScores:    o.Score.ExactScores,
+			CorrectResults: o.Score.CorrectResults,
+		}
+	}
+	return dto
+}

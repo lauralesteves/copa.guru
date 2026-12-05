@@ -151,3 +151,51 @@ func TestMatchDetailToDTO_WithoutDistribution(t *testing.T) {
 		t.Error("match fields should be inlined")
 	}
 }
+
+func TestMatchStatusRequiresScore(t *testing.T) {
+	tests := map[MatchStatus]bool{
+		MatchStatusScheduled: false,
+		MatchStatusLive:      true,
+		MatchStatusFinished:  true,
+		MatchStatusPostponed: false,
+		MatchStatusCancelled: false,
+	}
+	for status, want := range tests {
+		if got := status.RequiresScore(); got != want {
+			t.Errorf("%s.RequiresScore() = %v, want %v", status, got, want)
+		}
+	}
+}
+
+func TestMatchResultOutcomeToDTO(t *testing.T) {
+	goals1, goals2 := 3, 1
+	match := &Match{ID: bson.NewObjectID(), MatchNumber: 9, Goals1: &goals1, Goals2: &goals2, Status: MatchStatusFinished}
+
+	t.Run("without recalculation", func(t *testing.T) {
+		dto := (&MatchResultOutcome{Match: match}).ToDTO()
+		if dto.Match.MatchNumber != 9 || *dto.Match.Goals1 != 3 || *dto.Match.Goals2 != 1 {
+			t.Errorf("Match = %+v, want match 9 with 3-1", dto.Match)
+		}
+		if dto.Recalculation != nil {
+			t.Errorf("Recalculation = %+v, want nil", dto.Recalculation)
+		}
+
+		data, _ := json.Marshal(dto)
+		var raw map[string]interface{}
+		json.Unmarshal(data, &raw)
+		if _, ok := raw["recalculation"]; ok {
+			t.Errorf("recalculation should be omitted, got %s", data)
+		}
+	})
+
+	t.Run("with recalculation", func(t *testing.T) {
+		dto := (&MatchResultOutcome{
+			Match: match,
+			Score: &ScoreResult{Total: 8, ExactScores: 2, CorrectResults: 3},
+		}).ToDTO()
+		want := RecalculationDTO{Total: 8, ExactScores: 2, CorrectResults: 3}
+		if dto.Recalculation == nil || *dto.Recalculation != want {
+			t.Errorf("Recalculation = %+v, want %+v", dto.Recalculation, want)
+		}
+	})
+}
