@@ -27,7 +27,8 @@ Variáveis presentes no `.env.example`:
 | `MONGODB_DATABASE_NAME` | Nome do banco (padrão `copa-guru`) |
 | `AUTH_JWT_SECRET` | Segredo usado para assinar os JWTs |
 | `AWS_REGION` | Região AWS |
-| `HOSTED_ZONE_ID` | Reservada; ainda não é lida pelo código |
+| `HOSTED_ZONE_ID` | Não é lida pelo código; referência do parâmetro `HostedZoneId` do deploy (veja [Domínio customizado](#domínio-customizado-apicopaguru)) |
+| `CORS_ALLOWED_ORIGINS` | Origens liberadas no CORS, separadas por vírgula. Vazia usa `https://copa.guru`, `https://www.copa.guru` e `http://localhost:5006` |
 | `S3_STATIC_BUCKET` | Reservada; ainda não é lida pelo código |
 | `CLOUDFRONT_STATIC_URL` | Reservada; ainda não é lida pelo código |
 
@@ -45,7 +46,7 @@ O padrão do projeto é um MongoDB nativo em `localhost:27017` (valor usado no `
 
 ### Variáveis no `sam local`
 
-Ao rodar com `sam local`, as Lambdas **não** leem o `.env`. Elas recebem as variáveis pelos parâmetros do `template.yml` (`MongoDBDSN`, `MongoDBDatabaseName`, `JWTSecret`, `GoogleClientID`, `GoogleClientSecret`, `FootballDataAPIKey`). O `samconfig.toml`, na seção `[default.local_start_api]`, sobrescreve apenas `MongoDBDSN` (`mongodb://host.docker.internal:27017`) e `MongoDBDatabaseName` (`copa-guru`); os demais usam os valores padrão do próprio `template.yml`.
+Ao rodar com `sam local`, as Lambdas **não** leem o `.env`. Elas recebem as variáveis pelos parâmetros do `template.yml` (`MongoDBDSN`, `MongoDBDatabaseName`, `JWTSecret`, `GoogleClientID`, `GoogleClientSecret`, `FootballDataAPIKey`, `CorsAllowedOrigins`). O `samconfig.toml`, na seção `[default.local_start_api]`, sobrescreve apenas `MongoDBDSN` (`mongodb://host.docker.internal:27017`) e `MongoDBDatabaseName` (`copa-guru`); os demais usam os valores padrão do próprio `template.yml`.
 
 Cada Lambda roda em um container Docker, onde `localhost` é o próprio container e não a sua máquina. Por isso o `samconfig.toml` usa `host.docker.internal`, que aponta para o host. Com o MongoDB nativo em `27017`, `make run` funciona sem nenhum override.
 
@@ -118,7 +119,7 @@ backend/
 │       └── external/
 │           └── google_oauth/  # Adapter e service do Google OAuth2
 ├── lambdas/
-│   ├── api/              # Um entrypoint por endpoint (health, auth/*, leaderboard/*)
+│   ├── api/              # Um entrypoint por endpoint (health, auth/*, leaderboard/*) e o cors_preflight (OPTIONS)
 │   ├── auth/
 │   │   └── bearer_authorizer/  # Lambda authorizer do API Gateway (JWT)
 │   └── workers/          # Reservado para workers assíncronos (ainda vazio)
@@ -147,6 +148,8 @@ Os services retornam objetos de domínio. O mapeamento para DTOs acontece nos co
 | `GET` | `/leaderboard` | Pública |
 | `GET` | `/leaderboard/{userId}` | Pública |
 
+Toda rota também responde `OPTIONS` (preflight de CORS) pela `CorsPreflightFunction`. Ao criar uma rota nova, adicione o evento `OPTIONS` correspondente nessa função.
+
 A fonte de verdade é o `template.yml`. Exemplos de requisição estão na coleção em `docs/postman/`.
 
 ## Testes e mocks
@@ -169,3 +172,56 @@ MONGODB_TEST_DATABASE_NAME=copa_guru_test_meu_branch go test -race ./...
 ## Deploy
 
 O deploy é feito pelo GitHub Actions (`.github/workflows/backend-deploy.yml`): merges na `main` executam `sam build && sam deploy`. Para um deploy manual, use `make deploy` (ou `make deploy ENV=prod`) a partir de `backend/`, ou `make backend-deploy` a partir da raiz. Pull requests que alteram `backend/` disparam o workflow `backend-build.yml`, que roda `go build` e os testes.
+
+## CORS
+
+O CORS é tratado nas Lambdas, não no API Gateway: a integração mock de `OPTIONS` do API Gateway só devolve um `Access-Control-Allow-Origin` fixo, e a API atende mais de uma origem.
+
+- A lista de origens vem do parâmetro `CorsAllowedOrigins` do template (padrão `https://copa.guru,https://www.copa.guru,http://localhost:5006`), repassado às Lambdas como `CORS_ALLOWED_ORIGINS`.
+- `middlewares.WithCors` envolve cada handler e devolve `Access-Control-Allow-Origin` com a origem da requisição apenas se ela estiver na lista (sempre com `Vary: Origin`). Origens fora da lista não recebem o header e o navegador bloqueia a resposta.
+- A `CorsPreflightFunction` responde o `OPTIONS` de todas as rotas com a mesma regra (`Access-Control-Max-Age: 600`).
+- Erros gerados pelo próprio API Gateway (`DEFAULT_4XX`/`DEFAULT_5XX`, por exemplo um 401 do authorizer) ecoam o header `Origin` da requisição, para o frontend conseguir ler o erro. Essas respostas não carregam dados.
+
+## Domínio customizado (`api.copa.guru`)
+
+O domínio customizado é opcional e controlado por parâmetros do template. Com `ApiDomainName` vazio (padrão, e no `sam local`) nada é criado.
+
+| Parâmetro | Descrição |
+|-|-|
+| `ApiDomainName` | Domínio da API, por exemplo `api.copa.guru` |
+| `ApiCertificateArn` | ARN de um certificado ACM já emitido (`ISSUED`) em `us-east-1` para o domínio. Use quando o DNS não está no Route 53 |
+| `HostedZoneId` | Hosted zone pública do Route 53. Quando informada, o stack cria e valida o certificado e cria os registros `A`/`AAAA` alias sozinho |
+| `CorsAllowedOrigins` | Origens liberadas no CORS (veja [CORS](#cors)) |
+
+Com `ApiDomainName` preenchido, é obrigatório informar `ApiCertificateArn` ou `HostedZoneId` (uma regra do template bloqueia o deploy caso contrário). O domínio é edge-optimized, igual à API, por isso o certificado precisa estar em `us-east-1`. O stack cria o `AWS::ApiGateway::DomainName` e o base path mapping para o stage `Prod`.
+
+No GitHub Actions, o `backend-deploy.yml` lê as variáveis de repositório (Settings > Secrets and variables > Actions > Variables) `API_DOMAIN_NAME`, `API_CERTIFICATE_ARN`, `HOSTED_ZONE_ID` e `CORS_ALLOWED_ORIGINS` e passa só as que estiverem preenchidas. Parâmetros não passados mantêm o valor do deploy anterior, então apagar uma variável não limpa o parâmetro no stack.
+
+### DNS fora do Route 53 (situação atual: Cloudflare)
+
+1. No ACM em `us-east-1`, solicite um certificado público para `api.copa.guru` com validação por DNS e crie no Cloudflare o CNAME de validação indicado pelo ACM (proxy desligado). Aguarde o status `ISSUED`.
+2. Crie as variáveis `API_DOMAIN_NAME=api.copa.guru` e `API_CERTIFICATE_ARN=<ARN do certificado>`.
+3. Rode o deploy (merge na `main` ou `workflow_dispatch` do Backend Deploy).
+4. Copie o output `ApiDomainTarget` do stack (`aws cloudformation describe-stacks --stack-name copa-guru --query "Stacks[0].Outputs"`) e crie no Cloudflare um CNAME `api` apontando para ele, com proxy desligado (DNS only).
+
+### DNS no Route 53
+
+1. Crie as variáveis `API_DOMAIN_NAME=api.copa.guru` e `HOSTED_ZONE_ID=<id da hosted zone>`.
+2. Rode o deploy. O stack cria o certificado, os registros de validação e o alias `api.copa.guru`. A criação do domínio edge pode levar alguns minutos.
+
+### Verificação
+
+Depois do deploy e da propagação do DNS:
+
+```bash
+curl -i https://api.copa.guru/health
+# HTTP/2 200 e {"status":"ok"}
+
+curl -i -X OPTIONS https://api.copa.guru/auth/me \
+  -H "Origin: https://copa.guru" \
+  -H "Access-Control-Request-Method: GET" \
+  -H "Access-Control-Request-Headers: Authorization"
+# HTTP/2 204 com Access-Control-Allow-Origin: https://copa.guru
+```
+
+O output `ApiUrl` continua apontando para a URL padrão do `execute-api`, que segue funcionando; `ApiDomainUrl` mostra a URL no domínio customizado.
