@@ -34,18 +34,32 @@ var (
 	testDBName = testEnv("MONGODB_TEST_DATABASE_NAME", defaultTestDBName)
 )
 
+// mongoRequired makes setupTestDB fail instead of skip when MongoDB is
+// unavailable. CI sets MONGODB_TEST_REQUIRED=1 so integration tests can't be
+// silently skipped.
+var mongoRequired = os.Getenv("MONGODB_TEST_REQUIRED") == "1"
+
+// skipOrFail skips the test when MongoDB is optional, or fails it when required.
+func skipOrFail(t *testing.T, format string, args ...any) {
+	t.Helper()
+	if mongoRequired {
+		t.Fatalf(format, args...)
+	}
+	t.Skipf(format, args...)
+}
+
 func setupTestDB(t *testing.T) (*config.MongoContext, func()) {
 	t.Helper()
 	client, err := mongo.Connect(options.Client().ApplyURI(testDSN))
 	if err != nil {
-		t.Skipf("MongoDB not available: %v", err)
+		skipOrFail(t, "MongoDB not available: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	if err := client.Ping(ctx, nil); err != nil {
-		t.Skipf("MongoDB not reachable: %v", err)
+		skipOrFail(t, "MongoDB not reachable: %v", err)
 	}
 
 	db := client.Database(testDBName)

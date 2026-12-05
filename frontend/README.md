@@ -120,7 +120,7 @@ As traduções ficam em `src/i18n/translations.ts`. Após o build do Vite, `scri
 ## API e autenticação
 
 - `src/lib/api.ts`: client HTTP sobre `fetch` nativo. Expõe `apiRequest` e funções por domínio (`authApi`, `leaderboardApi`, `matchesApi`, `predictionsApi`), tipadas com os DTOs do backend em `src/types/api.ts`. Erros viram `ApiError` (com `status` e a mensagem do backend). Os endpoints de palpites (#25) ainda não existem no backend.
-- Requisições autenticadas enviam `Authorization: Bearer <accessToken>`. Em um 401, a sessão é renovada uma única vez via `POST /auth/refresh` (requisições simultâneas compartilham o mesmo refresh) e a requisição é repetida. Se o próprio refresh falhar com 401, a sessão é encerrada.
+- Requisições autenticadas enviam `Authorization: Bearer <accessToken>`. Em um 401, a sessão é renovada uma única vez via `POST /auth/refresh` (requisições simultâneas compartilham o mesmo refresh) e a requisição é repetida. Se o próprio refresh falhar com 401, a sessão é encerrada. Um 403 nunca dispara refresh: é uma resposta de negócio (ex.: palpites de um jogo ainda não finalizado). O `logout()` também passa pelo refresh, para revogar o refresh token no backend mesmo com o access token expirado.
 - `src/lib/tokenStorage.ts`: o access token fica só em memória; o refresh token fica no `localStorage` (`copa-guru-refresh-token`).
 - `src/components/Auth/AuthProvider.tsx` envolve a app em `main.tsx` e restaura a sessão ao carregar a página quando existe refresh token. Nos componentes, use `useAuth()` (`src/hooks/useAuth.ts`): `status`, `user`, `accessToken`, `isAuthenticated`, `login(code, redirectUri?)`, `logout()` e `refresh()`.
 
