@@ -3,31 +3,115 @@ name: Backend Deploy
 on:
   push:
     branches: [main]
-    paths: ['backend/**']
+    paths: ['backend/**', '.github/workflows/backend-deploy.yml']
   workflow_dispatch:
 
-defaults:
-  run:
-    working-directory: backend
+# Deploys are serialized and never cancelled mid-flight: cancelling a
+# CloudFormation update can leave the stack in UPDATE_ROLLBACK states.
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
+  test:
+    name: Backend Test
+    uses: ./.github/workflows/backend-build.yml
+
   deploy:
+    name: Backend Deploy
+    needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      # samconfig.toml section used for the deploy ([default] -> stack "copa-guru").
+      SAM_CONFIG_ENV: default
+      AWS_REGION: us-east-1
+
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25'
+          cache-dependency-path: backend/go.sum
 
       - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
+          aws-region: ${{ env.AWS_REGION }}
 
-      - name: Build & Deploy
-        run: sam build && sam deploy --no-confirm-changeset
+      - name: Build
+        run: sam build --config-env "$SAM_CONFIG_ENV"
+
+      - name: Deploy
+        env:
+          MONGODB_DSN: ${{ secrets.MONGODB_DSN }}
+          MONGODB_DATABASE_NAME: ${{ secrets.MONGODB_DATABASE_NAME }}
+          AUTH_JWT_SECRET: ${{ secrets.AUTH_JWT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
+          ADMIN_USER: ${{ secrets.ADMIN_USER }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          CALCULATE_SCORES_FUNCTION_NAME: ${{ vars.CALCULATE_SCORES_FUNCTION_NAME }}
+        run: |
+          set -euo pipefail
+
+          overrides=()
+          missing=()
+
+          # add_param <TemplateParameter> <ENV_VAR> <required|optional>
+          # Values are read from the environment (never interpolated into the
+          # script), wrapped in double quotes for SAM's parser and never echoed.
+          add_param() {
+            local key="$1" var="$2" mode="$3"
+            local value="${!var:-}"
+            if [ -z "$value" ]; then
+              if [ "$mode" = required ]; then
+                missing+=("$var")
+              fi
+              return 0
+            fi
+            if [[ "$value" == *\\* ]]; then
+              echo "::error::$var contains a backslash, which SAM parameter overrides cannot carry safely."
+              exit 1
+            fi
+            value="${value//\"/\\\"}"
+            overrides+=("${key}=\"${value}\"")
+          }
+
+          add_param MongoDBDSN                  MONGODB_DSN                    required
+          add_param MongoDBDatabaseName         MONGODB_DATABASE_NAME          required
+          add_param JWTSecret                   AUTH_JWT_SECRET                required
+          add_param GoogleClientID              GOOGLE_CLIENT_ID               required
+          add_param GoogleClientSecret          GOOGLE_CLIENT_SECRET           required
+          add_param FootballDataAPIKey          FOOTBALL_DATA_API_KEY          required
+          add_param AdminUser                   ADMIN_USER                     required
+          add_param AdminPassword               ADMIN_PASSWORD                 required
+          add_param CalculateScoresFunctionName CALCULATE_SCORES_FUNCTION_NAME optional
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required GitHub secrets: ${missing[*]}"
+            exit 1
+          fi
+
+          sam deploy \
+            --config-env "$SAM_CONFIG_ENV" \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides "${overrides[@]}"

@@ -5,6 +5,8 @@ on:
     branches: ['*']
     paths: ['backend/**', '.github/workflows/backend-build.yml']
   workflow_dispatch:
+  # Reused by backend-deploy.yml so a deploy only runs after the tests pass.
+  workflow_call:
 
 concurrency:
   group: backend-build-${{ github.event.pull_request.number || github.ref }}
