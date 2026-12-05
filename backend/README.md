@@ -168,4 +168,49 @@ MONGODB_TEST_DATABASE_NAME=copa_guru_test_meu_branch go test -race ./...
 
 ## Deploy
 
-O deploy é feito pelo GitHub Actions (`.github/workflows/backend-deploy.yml`): merges na `main` executam `sam build && sam deploy`. Para um deploy manual, use `make deploy` (ou `make deploy ENV=prod`) a partir de `backend/`, ou `make backend-deploy` a partir da raiz. Pull requests que alteram `backend/` disparam o workflow `backend-build.yml`, que roda `go build` e os testes.
+### Deploy automático (GitHub Actions)
+
+O workflow `.github/workflows/backend-deploy.yml` roda a cada push na `main` que altere `backend/**` (ou o próprio workflow), e também pode ser disparado manualmente em **Actions > Backend Deploy > Run workflow** (`workflow_dispatch`). O fluxo é:
+
+1. **Backend Test**: reutiliza o job do `backend-build.yml` (via `workflow_call`): `go mod verify`, `gofmt`, `go vet`, `go build` e os testes com MongoDB. Se falhar, o deploy não roda.
+2. **Backend Deploy**: Go 1.25 + SAM CLI, credenciais AWS a partir dos secrets, `sam build` e `sam deploy --config-env default --no-confirm-changeset --no-fail-on-empty-changeset`, passando os parâmetros do `template.yml` via `--parameter-overrides`.
+
+Detalhes:
+
+- Usa a seção `[default]` do `samconfig.toml` (stack `copa-guru`, região `us-east-1`), a mesma usada por `make deploy` e pelo workflow anterior. Para apontar para a stack `copa-guru-prod`, troque `SAM_CONFIG_ENV` no workflow para `prod`.
+- Os deploys são serializados (`concurrency: backend-deploy`, sem `cancel-in-progress`), para nunca interromper uma atualização do CloudFormation no meio.
+- O job usa o environment `production` do GitHub. Os secrets podem ficar no repositório ou nesse environment (que também permite exigir aprovação manual antes do deploy).
+- Os valores dos secrets são lidos de variáveis de ambiente, nunca são impressos, e o GitHub os mascara nos logs. Parâmetros `NoEcho` do template também aparecem ocultos na saída do `sam deploy`. O deploy falha logo no início, listando apenas os **nomes** dos secrets obrigatórios que estiverem faltando.
+
+#### Secrets necessários
+
+Configure em **Settings > Secrets and variables > Actions** (ou no environment `production`):
+
+| Secret | Parâmetro do template | Descrição | Exemplo de formato |
+|-|-|-|-|
+| `AWS_ACCESS_KEY_ID` | (credencial AWS) | Access key de um usuário IAM com permissão para CloudFormation, Lambda, API Gateway, IAM (roles das funções), S3 (bucket do `resolve_s3`) e EventBridge. Mesmo secret usado pelo deploy do frontend | `AKIAXXXXXXXXXXXXXXXX` |
+| `AWS_SECRET_ACCESS_KEY` | (credencial AWS) | Secret da access key acima | `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` |
+| `MONGODB_DSN` | `MongoDBDSN` | Connection string do MongoDB de produção | `mongodb+srv://<usuario>:<senha>@<cluster>.mongodb.net/?retryWrites=true&w=majority` |
+| `MONGODB_DATABASE_NAME` | `MongoDBDatabaseName` | Nome do database | `copa-guru` |
+| `AUTH_JWT_SECRET` | `JWTSecret` | Segredo para assinar os JWTs (string aleatória longa, ex.: `openssl rand -hex 32`) | `<64 caracteres hex>` |
+| `GOOGLE_CLIENT_ID` | `GoogleClientID` | Client ID do Google OAuth2 | `<id>.apps.googleusercontent.com` |
+| `GOOGLE_CLIENT_SECRET` | `GoogleClientSecret` | Client secret do Google OAuth2 | `GOCSPX-xxxxxxxxxxxxxxxxxxxx` |
+| `FOOTBALL_DATA_API_KEY` | `FootballDataAPIKey` | Token da API football-data.org | `<32 caracteres hex>` |
+| `ADMIN_USER` | `AdminUser` | Usuário do Basic Auth das rotas de admin | `admin` |
+| `ADMIN_PASSWORD` | `AdminPassword` | Senha do Basic Auth das rotas de admin | `<senha forte>` |
+
+Os valores não podem conter barra invertida (`\`), que o parser de `--parameter-overrides` do SAM não transporta com segurança; o workflow falha com uma mensagem clara nesse caso.
+
+#### Variáveis opcionais
+
+Em **Settings > Secrets and variables > Actions > Variables**:
+
+| Variável | Parâmetro do template | Descrição |
+|-|-|-|
+| `CALCULATE_SCORES_FUNCTION_NAME` | `CalculateScoresFunctionName` | Nome da Lambda `calculate_scores` invocada pelo `sync_results`. Vazia ou ausente, o parâmetro não é enviado e o template usa o padrão (`""`, invocação desativada) |
+
+Ao adicionar um parâmetro novo ao `template.yml` sem valor padrão seguro, inclua o secret correspondente no passo **Deploy** do workflow e nesta tabela.
+
+### Deploy manual
+
+Para um deploy manual, use `make deploy` (ou `make deploy ENV=prod`) a partir de `backend/`, ou `make backend-deploy` a partir da raiz. Pull requests que alteram `backend/` disparam o workflow `backend-build.yml`, que roda `go build` e os testes.
