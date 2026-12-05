@@ -122,6 +122,14 @@ describe('LeaderboardPage', () => {
     expect(getUserMock).not.toHaveBeenCalled();
   });
 
+  it('sets the page title of the locale', async () => {
+    document.title = 'Copa.Guru';
+    renderPage();
+    await screen.findAllByTestId('leaderboard-row');
+
+    expect(document.title).toBe('Ranking de palpites — Copa.Guru');
+  });
+
   it('highlights the top 3 with gold, silver and bronze', async () => {
     renderPage();
     const rows = await screen.findAllByTestId('leaderboard-row');

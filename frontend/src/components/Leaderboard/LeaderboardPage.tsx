@@ -42,6 +42,10 @@ export function LeaderboardPage() {
   const page = parsePage(searchParams.get('page'));
   const profileId = searchParams.get('u');
 
+  useEffect(() => {
+    document.title = t.leaderboard.pageTitle;
+  }, [t]);
+
   const [list, setList] = useState<ListState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
   const [myPosition, setMyPosition] = useState<MyPositionState>({
