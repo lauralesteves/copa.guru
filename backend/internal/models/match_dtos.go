@@ -43,3 +43,24 @@ type MatchFilters struct {
 func (f MatchFilters) IsEmpty() bool {
 	return f.Stage == "" && f.Group == "" && f.Status == ""
 }
+
+// UpdateMatchResultDTO is the body of PUT /admin/matches/{matchNumber}/result.
+// Goals are required for LIVE and FINISHED and must be omitted otherwise.
+type UpdateMatchResultDTO struct {
+	Goals1 *int   `json:"goals1" validate:"omitempty,min=0,max=99"`
+	Goals2 *int   `json:"goals2" validate:"omitempty,min=0,max=99"`
+	Status string `json:"status" validate:"required"`
+}
+
+// MatchResultDTO is the response of PUT /admin/matches/{matchNumber}/result.
+type MatchResultDTO struct {
+	Match         *MatchDTO         `json:"match"`
+	Recalculation *RecalculationDTO `json:"recalculation,omitempty"`
+}
+
+// RecalculationDTO summarizes the predictions scored after a result update.
+type RecalculationDTO struct {
+	Total          int `json:"total"`
+	ExactScores    int `json:"exactScores"`
+	CorrectResults int `json:"correctResults"`
+}

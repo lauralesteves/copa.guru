@@ -162,6 +162,20 @@ func (mr *MockMatchRepositoryMockRecorder) UpdateResult(matchNumber, goals1, goa
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateResult", reflect.TypeOf((*MockMatchRepository)(nil).UpdateResult), matchNumber, goals1, goals2, status)
 }
 
+// UpdateStatus mocks base method.
+func (m *MockMatchRepository) UpdateStatus(matchNumber int, status models.MatchStatus) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateStatus", matchNumber, status)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateStatus indicates an expected call of UpdateStatus.
+func (mr *MockMatchRepositoryMockRecorder) UpdateStatus(matchNumber, status any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateStatus", reflect.TypeOf((*MockMatchRepository)(nil).UpdateStatus), matchNumber, status)
+}
+
 // UpsertByMatchNumber mocks base method.
 func (m *MockMatchRepository) UpsertByMatchNumber(match *models.Match) error {
 	m.ctrl.T.Helper()
