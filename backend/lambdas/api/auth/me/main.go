@@ -4,6 +4,7 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/lauralesteves/copa-guru-backend/internal/config"
 	"github.com/lauralesteves/copa-guru-backend/internal/controllers"
+	"github.com/lauralesteves/copa-guru-backend/internal/middlewares"
 	"github.com/lauralesteves/copa-guru-backend/internal/repositories"
 	"github.com/lauralesteves/copa-guru-backend/internal/services"
 )
@@ -14,5 +15,5 @@ func main() {
 	authSvc := services.NewAuthService(userRepo, config.GetJWTSecret(), nil)
 
 	ctrl := controllers.NewAuthController(authSvc)
-	lambda.Start(ctrl.Me)
+	lambda.Start(middlewares.WithCors(ctrl.Me))
 }
