@@ -105,7 +105,8 @@ Parameters:
     Description: Name of the calculate_scores worker Lambda invoked by sync_results when a match finishes. Empty disables the invocation (logged and skipped).
     Default: ""
     AllowedPattern: "^[a-zA-Z0-9-_]*$"
-  # API Gateway throttling (token bucket, per stage, shared by all clients).
+  # API Gateway throttling (token bucket). The "/*" "*" entry is a per-method
+  # default: each route+method gets its own bucket, shared by all clients.
   # Stage limits cannot exceed the account limit of the region (10,000 rps,
   # burst 5,000 by default, shared by every API of the account).
   ApiThrottlingRateLimit:
@@ -186,8 +187,9 @@ Resources:
     Properties:
       Name: CopaGuruApi
       StageName: Prod
-      # Throttling: "/*" + "*" is the stage default; the other entries are
-      # stricter per-route overrides. ResourcePath encodes "/" as "~1" and
+      # Throttling: "/*" + "*" sets the default limit of every method (each
+      # method has its own bucket); the other entries are stricter per-route
+      # overrides. ResourcePath encodes "/" as "~1" and
       # must name an existing route, or the stage update fails. The
       # tests in template_test.go check both.
       MethodSettings:

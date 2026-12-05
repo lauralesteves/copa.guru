@@ -170,18 +170,18 @@ A fonte de verdade é o `template.yml`. Exemplos de requisição estão na cole�
 
 ## Rate limiting
 
-O throttling é configurado no stage `Prod` do API Gateway (`MethodSettings` do `CopaGuruApi`), com valores vindos de parâmetros do template:
+O throttling é configurado nos method settings do stage `Prod` do API Gateway (`MethodSettings` do `CopaGuruApi`), com valores vindos de parâmetros do template:
 
 | Parâmetro | Padrão | Aplica-se a |
 |-|-|-|
-| `ApiThrottlingRateLimit` / `ApiThrottlingBurstLimit` | 100 / 200 | Todas as rotas (`/*`, `*`) |
+| `ApiThrottlingRateLimit` / `ApiThrottlingBurstLimit` | 100 / 200 | Cada rota+método, separadamente (`/*`, `*`) |
 | `AuthThrottlingRateLimit` / `AuthThrottlingBurstLimit` | 20 / 40 | `POST /auth/google`, `POST /auth/refresh` |
 | `AdminThrottlingRateLimit` / `AdminThrottlingBurstLimit` | 2 / 5 | `PUT /admin/matches/{matchNumber}/result` |
 
-- O limite é um token bucket por stage (e por rota, nos overrides), **compartilhado por todos os clientes**. Ele protege as Lambdas e o MongoDB de picos, mas não é um limite por IP ou por usuário: um único cliente abusivo pode consumir a cota dos demais. Limite por IP exigiria AWS WAF (regra rate-based), que tem custo próprio.
+- A entrada `/*` `*` é um padrão por método: cada rota+método tem o seu próprio token bucket (100 rps / 200 de burst em `GET /matches`, outros 100/200 em `GET /leaderboard` etc.), e os overrides substituem esse padrão nas rotas listadas. Cada bucket é **compartilhado por todos os clientes** daquela rota. Ele protege as Lambdas e o MongoDB de picos, mas não é um limite por IP ou por usuário: um único cliente abusivo pode consumir a cota dos demais. Limite por IP exigiria AWS WAF (regra rate-based), que tem custo próprio.
 - Acima do limite o API Gateway responde `429 Too Many Requests` sem invocar a Lambda. A gateway response `THROTTLED` devolve `{"message":"Too Many Requests"}`, `Retry-After: 1` e os headers de CORS, para o frontend conseguir ler o 429.
 - Os overrides usam o `ResourcePath` com `/` codificado como `~1` (por exemplo `/auth~1google`) e precisam apontar para rotas existentes, senão a atualização do stage falha. Quando a rota `PUT /predictions/batch` (issue #25) for criada, adicione um override para ela (sugestão: 20 rps / 40 de burst); o `template_test.go` falha até isso ser feito.
-- Os limites do stage não podem passar do limite da conta na região (padrão de 10.000 rps com burst de 5.000, compartilhado por todas as APIs da conta). O limite da conta só muda pedindo aumento de quota à AWS.
+- Os limites por método não podem passar do limite da conta na região (padrão de 10.000 rps com burst de 5.000), e a soma do tráfego de todas as rotas e de todas as APIs da conta também fica sujeita a esse limite. O limite da conta só muda pedindo aumento de quota à AWS.
 - Para mudar os valores sem alterar código, passe os parâmetros no deploy (`--parameter-overrides ApiThrottlingRateLimit=...`).
 
 ### Teste de carga pós-deploy
