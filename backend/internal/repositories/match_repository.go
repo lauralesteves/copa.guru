@@ -5,6 +5,7 @@ package repositories
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/lauralesteves/copa-guru-backend/internal/config"
@@ -28,6 +29,7 @@ type MatchRepository interface {
 	UpsertByMatchNumber(match *models.Match) error
 	UpdateResult(matchNumber, goals1, goals2 int, status models.MatchStatus) error
 	BulkUpsert(matches []*models.Match) (inserted, updated int, err error)
+	BulkSyncExternal(matches []*models.Match) (inserted, updated int, err error)
 }
 
 type matchRepository struct {
@@ -216,6 +218,97 @@ func (r *matchRepository) BulkUpsert(matches []*models.Match) (int, int, error) 
 			SetUpdate(update).
 			SetUpsert(true))
 	}
+
+	result, err := r.collection.BulkWrite(ctx, operations, options.BulkWrite().SetOrdered(false))
+	if err != nil {
+		return 0, 0, err
+	}
+	return int(result.UpsertedCount), int(result.MatchedCount), nil
+}
+
+// syncExternal builds the write of a match synced from football-data.org.
+//
+// A match that already exists (ID set) is updated by _id and never upserted;
+// a new one is upserted by externalId and must carry its matchNumber, which
+// is only written on insert. Empty teams, stadium, city and group, nil goals
+// and an empty status are left untouched, so the sync never erases seeded
+// data with the blanks the API sends for undecided knockout slots.
+func syncExternal(match *models.Match, now time.Time) (bson.M, bson.M, bool, error) {
+	if match.ExternalID == "" {
+		return nil, nil, false, errors.New("synced match without externalId")
+	}
+
+	set := bson.M{
+		"externalId": match.ExternalID,
+		"date":       match.Date,
+		"stage":      match.Stage,
+		"updatedAt":  now,
+	}
+	onInsert := bson.M{}
+	setOrInsert := func(key, value string) {
+		if value != "" {
+			set[key] = value
+		} else {
+			onInsert[key] = ""
+		}
+	}
+	setOrInsert("team1", match.Team1)
+	setOrInsert("team2", match.Team2)
+	if match.Stadium != "" {
+		set["stadium"] = match.Stadium
+	}
+	if match.City != "" {
+		set["city"] = match.City
+	}
+	if match.Group != "" {
+		set["group"] = match.Group
+	}
+	if match.Status != "" {
+		set["status"] = match.Status
+	} else {
+		onInsert["status"] = models.MatchStatusScheduled
+	}
+	if match.Goals1 != nil {
+		set["goals1"] = *match.Goals1
+	}
+	if match.Goals2 != nil {
+		set["goals2"] = *match.Goals2
+	}
+
+	if !match.ID.IsZero() {
+		return bson.M{"_id": match.ID}, bson.M{"$set": set}, false, nil
+	}
+
+	if match.MatchNumber <= 0 {
+		return nil, nil, false, fmt.Errorf("new synced match %s without matchNumber", match.ExternalID)
+	}
+	onInsert["matchNumber"] = match.MatchNumber
+	return bson.M{"externalId": match.ExternalID}, bson.M{"$set": set, "$setOnInsert": onInsert}, true, nil
+}
+
+// BulkSyncExternal writes matches synced from football-data.org in one round
+// trip (see syncExternal for the rules). It returns how many matches were
+// inserted and how many existing ones were updated.
+func (r *matchRepository) BulkSyncExternal(matches []*models.Match) (int, int, error) {
+	if len(matches) == 0 {
+		return 0, 0, nil
+	}
+
+	now := time.Now()
+	operations := make([]mongo.WriteModel, 0, len(matches))
+	for _, m := range matches {
+		filter, update, upsert, err := syncExternal(m, now)
+		if err != nil {
+			return 0, 0, err
+		}
+		operations = append(operations, mongo.NewUpdateOneModel().
+			SetFilter(filter).
+			SetUpdate(update).
+			SetUpsert(upsert))
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 
 	result, err := r.collection.BulkWrite(ctx, operations, options.BulkWrite().SetOrdered(false))
 	if err != nil {

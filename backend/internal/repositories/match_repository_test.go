@@ -363,3 +363,107 @@ func TestMatchBulkUpsert_Empty(t *testing.T) {
 		t.Errorf("BulkUpsert(nil) = %d, %d, %v, want 0, 0, nil", inserted, updated, err)
 	}
 }
+
+// --- BulkSyncExternal ---
+
+func TestMatchBulkSyncExternal_LinksSeededAndInsertsNew(t *testing.T) {
+	repo, cleanup := setupMatchRepo(t)
+	defer cleanup()
+
+	seeded := newMatch(1, "A", "GROUP_STAGE", models.MatchStatusScheduled, kickoff)
+	seeded.Team1, seeded.Team2 = "MEX", "RSA"
+	seeded.Stadium, seeded.City = "Estadio Azteca", "Cidade do México"
+	upsertMatches(t, repo, seeded)
+	if err := repo.UpdateResult(1, 2, 0, models.MatchStatusLive); err != nil {
+		t.Fatalf("UpdateResult() error: %v", err)
+	}
+	existing, _ := repo.FindByMatchNumber(1)
+
+	moved := kickoff.Add(time.Hour)
+	inserted, updated, err := repo.BulkSyncExternal([]*models.Match{
+		// The seeded match, linked by _id: no matchNumber, city or goals sent.
+		{ID: existing.ID, ExternalID: "537327", Team1: "MEX", Team2: "RSA", Date: moved,
+			Stadium: "Estadio Banorte", Group: "A", Stage: "GROUP_STAGE", Status: models.MatchStatusLive},
+		// A new knockout match with undecided teams and no status.
+		{ExternalID: "537400", MatchNumber: 73, Date: kickoff, Stage: "ROUND_OF_32"},
+	})
+	if err != nil {
+		t.Fatalf("BulkSyncExternal() error: %v", err)
+	}
+	if inserted != 1 || updated != 1 {
+		t.Errorf("BulkSyncExternal() = %d inserted, %d updated, want 1, 1", inserted, updated)
+	}
+
+	first, _ := repo.FindByExternalID("537327")
+	if first == nil || first.ID != existing.ID || first.MatchNumber != 1 {
+		t.Fatalf("linked match = %+v, want the seeded match number 1", first)
+	}
+	if !first.Date.Equal(moved) || first.Stadium != "Estadio Banorte" || first.City != "Cidade do México" {
+		t.Errorf("linked match date/stadium/city = %v/%q/%q", first.Date, first.Stadium, first.City)
+	}
+	if first.Goals1 == nil || *first.Goals1 != 2 || first.Goals2 == nil || *first.Goals2 != 0 {
+		t.Errorf("goals = %v-%v, want 2-0 kept", first.Goals1, first.Goals2)
+	}
+
+	created, _ := repo.FindByExternalID("537400")
+	if created == nil || created.MatchNumber != 73 || created.Status != models.MatchStatusScheduled {
+		t.Fatalf("created match = %+v, want number 73 SCHEDULED", created)
+	}
+
+	// Re-running the sync updates by externalId and never duplicates.
+	inserted, updated, err = repo.BulkSyncExternal([]*models.Match{
+		{ExternalID: "537400", MatchNumber: 73, Team1: "RSA", Team2: "CAN", Date: kickoff, Stage: "ROUND_OF_32"},
+	})
+	if err != nil || inserted != 0 || updated != 1 {
+		t.Fatalf("second BulkSyncExternal() = %d, %d, %v, want 0, 1, nil", inserted, updated, err)
+	}
+	all, _ := repo.FindAll(models.MatchFilters{})
+	assertNumbers(t, all, 1, 73)
+	again, _ := repo.FindByExternalID("537400")
+	if again.Team1 != "RSA" || again.Team2 != "CAN" {
+		t.Errorf("teams = %q x %q, want RSA x CAN", again.Team1, again.Team2)
+	}
+}
+
+func TestMatchBulkSyncExternal_Empty(t *testing.T) {
+	repo, cleanup := setupMatchRepo(t)
+	defer cleanup()
+
+	inserted, updated, err := repo.BulkSyncExternal(nil)
+	if err != nil || inserted != 0 || updated != 0 {
+		t.Errorf("BulkSyncExternal(nil) = %d, %d, %v, want 0, 0, nil", inserted, updated, err)
+	}
+}
+
+func TestSyncExternal_Validation(t *testing.T) {
+	if _, _, _, err := syncExternal(&models.Match{MatchNumber: 1}, time.Now()); err == nil {
+		t.Error("syncExternal() without externalId: want error")
+	}
+	if _, _, _, err := syncExternal(&models.Match{ExternalID: "1"}, time.Now()); err == nil {
+		t.Error("syncExternal() of a new match without matchNumber: want error")
+	}
+}
+
+func TestSyncExternal_KeepsBlanksOutOfSet(t *testing.T) {
+	filter, update, upsert, err := syncExternal(&models.Match{
+		ID: bson.NewObjectID(), ExternalID: "1", MatchNumber: 5, Date: kickoff, Stage: "FINAL",
+	}, time.Now())
+	if err != nil {
+		t.Fatalf("syncExternal() error: %v", err)
+	}
+	if upsert {
+		t.Error("existing match must not be upserted")
+	}
+	if _, ok := filter["_id"]; !ok {
+		t.Errorf("filter = %v, want by _id", filter)
+	}
+	if _, ok := update["$setOnInsert"]; ok {
+		t.Errorf("update = %v, want no $setOnInsert for an existing match", update)
+	}
+	set := update["$set"].(bson.M)
+	for _, key := range []string{"team1", "team2", "stadium", "city", "group", "status", "goals1", "goals2", "matchNumber"} {
+		if _, ok := set[key]; ok {
+			t.Errorf("$set has %q, want blanks left untouched", key)
+		}
+	}
+}
