@@ -1,0 +1,18 @@
+package main
+
+import (
+	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/lauralesteves/copa-guru-backend/internal/config"
+	"github.com/lauralesteves/copa-guru-backend/internal/controllers"
+	"github.com/lauralesteves/copa-guru-backend/internal/repositories"
+	"github.com/lauralesteves/copa-guru-backend/internal/services"
+)
+
+func main() {
+	db := config.SetupMongo()
+	matchRepo := repositories.NewMatchRepository(db)
+	matchSvc := services.NewMatchService(matchRepo, nil)
+
+	ctrl := controllers.NewMatchController(matchSvc)
+	lambda.Start(ctrl.ListMatches)
+}

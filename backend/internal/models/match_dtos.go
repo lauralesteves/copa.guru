@@ -19,6 +19,20 @@ type MatchDTO struct {
 	UpdatedAt   time.Time   `json:"updatedAt"`
 }
 
+// MatchDetailDTO is the response of GET /matches/{matchNumber}.
+type MatchDetailDTO struct {
+	*MatchDTO
+	PredictionCount int64                      `json:"predictionCount"`
+	Distribution    *PredictionDistributionDTO `json:"distribution,omitempty"`
+}
+
+// PredictionDistributionDTO counts the predicted outcomes of a finished match.
+type PredictionDistributionDTO struct {
+	HomeWin int `json:"homeWin"`
+	Draw    int `json:"draw"`
+	AwayWin int `json:"awayWin"`
+}
+
 // MatchFilters narrows MatchRepository.FindAll. Empty fields are ignored.
 type MatchFilters struct {
 	Stage  string

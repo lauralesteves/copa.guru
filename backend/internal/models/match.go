@@ -27,6 +27,21 @@ const (
 	StageFinal         = "FINAL"
 )
 
+// IsValidStage reports whether stage is one of the known match stages.
+func IsValidStage(stage string) bool {
+	switch stage {
+	case StageGroup, StageRoundOf32, StageRoundOf16, StageQuarterFinals, StageSemiFinals, StageThirdPlace, StageFinal:
+		return true
+	}
+	return false
+}
+
+// IsValidGroup reports whether group is one of the twelve World Cup 2026
+// groups, "A" to "L".
+func IsValidGroup(group string) bool {
+	return len(group) == 1 && group[0] >= 'A' && group[0] <= 'L'
+}
+
 type Match struct {
 	ID          bson.ObjectID `json:"id" bson:"_id,omitempty"`
 	ExternalID  string        `json:"externalId" bson:"externalId,omitempty"`
@@ -69,4 +84,27 @@ func (m *Match) ToDTO() *MatchDTO {
 		Status:      m.Status,
 		UpdatedAt:   m.UpdatedAt,
 	}
+}
+
+// MatchDetail is a match with the prediction stats shown on its page.
+// Distribution is only set once the match is FINISHED.
+type MatchDetail struct {
+	Match           *Match
+	PredictionCount int64
+	Distribution    *PredictionDistribution
+}
+
+func (d *MatchDetail) ToDTO() *MatchDetailDTO {
+	dto := &MatchDetailDTO{
+		MatchDTO:        d.Match.ToDTO(),
+		PredictionCount: d.PredictionCount,
+	}
+	if d.Distribution != nil {
+		dto.Distribution = &PredictionDistributionDTO{
+			HomeWin: d.Distribution.HomeWin,
+			Draw:    d.Distribution.Draw,
+			AwayWin: d.Distribution.AwayWin,
+		}
+	}
+	return dto
 }
