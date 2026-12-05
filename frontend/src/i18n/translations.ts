@@ -128,6 +128,34 @@ export interface Translations {
   legal: {
     back: string;
   };
+  leaderboard: {
+    title: string;
+    subtitle: string;
+    pageTitle: string;
+    rank: string;
+    player: string;
+    points: string;
+    exactScores: string;
+    correctResults: string;
+    predictions: string;
+    you: string;
+    yourPosition: string;
+    notRanked: string;
+    participants: string;
+    empty: string;
+    error: string;
+    retry: string;
+    previous: string;
+    next: string;
+    pageOf: string;
+    viewProfile: string;
+    close: string;
+    profileError: string;
+    profileNotFound: string;
+    gold: string;
+    silver: string;
+    bronze: string;
+  };
   scrollTop: string;
   alternates: AlternateSite[];
 }
@@ -254,6 +282,34 @@ export const translations: Record<Locale, Translations> = {
     },
     legal: {
       back: '← Voltar para Copa.Guru',
+    },
+    leaderboard: {
+      title: 'RANKING',
+      subtitle: 'Classificação geral dos palpiteiros do Copa.Guru',
+      pageTitle: 'Ranking de palpites — Copa.Guru',
+      rank: 'Pos.',
+      player: 'Participante',
+      points: 'Pontos',
+      exactScores: 'Placares exatos',
+      correctResults: 'Resultados certos',
+      predictions: 'Palpites',
+      you: 'Você',
+      yourPosition: 'Sua posição',
+      notRanked: 'Você ainda não está no ranking. Faça seus palpites para entrar na disputa!',
+      participants: '{count} participantes',
+      empty: 'Ninguém pontuou ainda. Volte depois dos primeiros jogos!',
+      error: 'Não foi possível carregar o ranking.',
+      retry: 'Tentar novamente',
+      previous: 'Anterior',
+      next: 'Próxima',
+      pageOf: 'Página {page} de {total}',
+      viewProfile: 'Ver perfil de {name}',
+      close: 'Fechar',
+      profileError: 'Não foi possível carregar o perfil.',
+      profileNotFound: 'Participante não encontrado no ranking.',
+      gold: 'Ouro',
+      silver: 'Prata',
+      bronze: 'Bronze',
     },
     scrollTop: 'Voltar ao topo',
     alternates: [
@@ -385,6 +441,34 @@ export const translations: Record<Locale, Translations> = {
     legal: {
       back: '← Back to Copa.Guru',
     },
+    leaderboard: {
+      title: 'LEADERBOARD',
+      subtitle: 'Overall ranking of Copa.Guru predictors',
+      pageTitle: 'Predictions leaderboard — Copa.Guru',
+      rank: 'Rank',
+      player: 'Player',
+      points: 'Points',
+      exactScores: 'Exact scores',
+      correctResults: 'Correct results',
+      predictions: 'Predictions',
+      you: 'You',
+      yourPosition: 'Your position',
+      notRanked: 'You are not on the leaderboard yet. Make your predictions to join!',
+      participants: '{count} players',
+      empty: 'Nobody has scored yet. Come back after the first matches!',
+      error: 'Could not load the leaderboard.',
+      retry: 'Try again',
+      previous: 'Previous',
+      next: 'Next',
+      pageOf: 'Page {page} of {total}',
+      viewProfile: 'View profile of {name}',
+      close: 'Close',
+      profileError: 'Could not load the profile.',
+      profileNotFound: 'Player not found on the leaderboard.',
+      gold: 'Gold',
+      silver: 'Silver',
+      bronze: 'Bronze',
+    },
     scrollTop: 'Back to top',
     alternates: [
       { locale: 'pt', flag: '/images/flags/48/BRA.png', label: 'Português' },
@@ -514,6 +598,34 @@ export const translations: Record<Locale, Translations> = {
     },
     legal: {
       back: '← Volver a Copa.Guru',
+    },
+    leaderboard: {
+      title: 'CLASIFICACIÓN',
+      subtitle: 'Clasificación general de los pronosticadores de Copa.Guru',
+      pageTitle: 'Clasificación de pronósticos — Copa.Guru',
+      rank: 'Pos.',
+      player: 'Participante',
+      points: 'Puntos',
+      exactScores: 'Marcadores exactos',
+      correctResults: 'Resultados acertados',
+      predictions: 'Pronósticos',
+      you: 'Tú',
+      yourPosition: 'Tu posición',
+      notRanked: 'Todavía no estás en la clasificación. ¡Haz tus pronósticos para participar!',
+      participants: '{count} participantes',
+      empty: 'Nadie ha sumado puntos todavía. ¡Vuelve después de los primeros partidos!',
+      error: 'No se pudo cargar la clasificación.',
+      retry: 'Reintentar',
+      previous: 'Anterior',
+      next: 'Siguiente',
+      pageOf: 'Página {page} de {total}',
+      viewProfile: 'Ver perfil de {name}',
+      close: 'Cerrar',
+      profileError: 'No se pudo cargar el perfil.',
+      profileNotFound: 'Participante no encontrado en la clasificación.',
+      gold: 'Oro',
+      silver: 'Plata',
+      bronze: 'Bronce',
     },
     scrollTop: 'Volver arriba',
     alternates: [
