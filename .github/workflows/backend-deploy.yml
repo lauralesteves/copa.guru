@@ -68,7 +68,7 @@ jobs:
           FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
           ADMIN_USER: ${{ secrets.ADMIN_USER }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          CALCULATE_SCORES_FUNCTION_NAME: ${{ vars.CALCULATE_SCORES_FUNCTION_NAME }}
+          REBUILD_LEADERBOARD_FUNCTION_NAME: ${{ vars.REBUILD_LEADERBOARD_FUNCTION_NAME }}
         run: |
           set -euo pipefail
 
@@ -78,6 +78,8 @@ jobs:
           # add_param <TemplateParameter> <ENV_VAR> <required|optional>
           # Values are read from the environment (never interpolated into the
           # script), wrapped in double quotes for SAM's parser and never echoed.
+          # Optional parameters are omitted when unset: on an existing stack
+          # sam deploy then keeps their previous value (UsePreviousValue).
           add_param() {
             local key="$1" var="$2" mode="$3"
             local value="${!var:-}"
@@ -103,7 +105,7 @@ jobs:
           add_param FootballDataAPIKey          FOOTBALL_DATA_API_KEY          required
           add_param AdminUser                   ADMIN_USER                     required
           add_param AdminPassword               ADMIN_PASSWORD                 required
-          add_param CalculateScoresFunctionName CALCULATE_SCORES_FUNCTION_NAME optional
+          add_param RebuildLeaderboardFunctionName REBUILD_LEADERBOARD_FUNCTION_NAME optional
 
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing required GitHub secrets: ${missing[*]}"
