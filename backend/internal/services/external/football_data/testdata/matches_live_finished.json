@@ -1,0 +1,42 @@
+{
+  "filters": { "season": "2026", "status": ["LIVE", "FINISHED"] },
+  "resultSet": { "count": 2, "first": "2026-06-11", "last": "2026-06-14", "played": 2 },
+  "matches": [
+    {
+      "id": 537327,
+      "utcDate": "2026-06-11T19:00:00Z",
+      "status": "FINISHED",
+      "matchday": 1,
+      "stage": "GROUP_STAGE",
+      "group": "GROUP_A",
+      "venue": "Estadio Azteca",
+      "lastUpdated": "2026-06-11T21:05:12Z",
+      "homeTeam": { "id": 769, "name": "Mexico", "shortName": "Mexico", "tla": "MEX", "crest": "https://crests.football-data.org/769.svg" },
+      "awayTeam": { "id": 774, "name": "South Africa", "shortName": "South Africa", "tla": "RSA", "crest": "https://crests.football-data.org/774.svg" },
+      "score": {
+        "winner": "HOME_TEAM",
+        "duration": "REGULAR",
+        "fullTime": { "home": 2, "away": 0 },
+        "halfTime": { "home": 1, "away": 0 }
+      }
+    },
+    {
+      "id": 537335,
+      "utcDate": "2026-06-14T16:00:00Z",
+      "status": "IN_PLAY",
+      "matchday": 1,
+      "stage": "GROUP_STAGE",
+      "group": "GROUP_E",
+      "venue": "NRG Stadium",
+      "lastUpdated": "2026-06-14T16:52:00Z",
+      "homeTeam": { "id": 759, "name": "Germany", "shortName": "Germany", "tla": "GER", "crest": "https://crests.football-data.org/759.svg" },
+      "awayTeam": { "id": 9001, "name": "Curaçao", "shortName": "Curaçao", "tla": "CUW", "crest": "https://crests.football-data.org/9001.svg" },
+      "score": {
+        "winner": "HOME_TEAM",
+        "duration": "REGULAR",
+        "fullTime": { "home": 3, "away": 1 },
+        "halfTime": { "home": 2, "away": 0 }
+      }
+    }
+  ]
+}
