@@ -166,34 +166,26 @@ func TestSyncMatches_SkipsAmbiguousAndUnknown(t *testing.T) {
 	}
 }
 
-func TestSyncMatches_EmptyCollectionInsertsNumbered(t *testing.T) {
+func TestSyncMatches_EmptyCollectionNeverInserts(t *testing.T) {
 	client, repo, svc := setupMatchSync(t)
 
 	client.EXPECT().GetWorldCupMatches(gomock.Any()).Return([]*football_data.ExternalMatch{
-		externalMatch(102, "GROUP_STAGE", "TIMED", "KOR", "CZE", syncKickoff.Add(2*time.Hour)),
-		externalMatch(100, "GROUP_STAGE", "FINISHED", "MEX", "RSA", syncKickoff),
-		externalMatch(101, "GROUP_STAGE", "TIMED", "CAN", "BIH", syncKickoff.Add(2*time.Hour)),
+		externalMatch(100, "GROUP_STAGE", "TIMED", "MEX", "RSA", syncKickoff),
+		externalMatch(101, "GROUP_STAGE", "FINISHED", "CAN", "BIH", syncKickoff.Add(2*time.Hour)),
 	}, nil)
 	repo.EXPECT().FindAll(models.MatchFilters{}).Return([]*models.Match{}, nil)
-	writes := captureWrites(repo, 3, 0)
+	writes := captureWrites(repo, 0, 0)
 
 	result, err := svc.SyncMatches(context.Background())
 	if err != nil {
 		t.Fatalf("SyncMatches() error: %v", err)
 	}
-	if result.Inserted != 3 || result.Skipped != 0 {
-		t.Errorf("result = %+v, want 3 inserted", *result)
+	want := models.MatchSyncResult{Fetched: 2, Inserted: 0, Updated: 0, Skipped: 2}
+	if *result != want {
+		t.Errorf("result = %+v, want %+v", *result, want)
 	}
-
-	wantNumbers := map[string]int{"100": 1, "101": 2, "102": 3}
-	for id, number := range wantNumbers {
-		w := writeFor(t, *writes, id)
-		if w.MatchNumber != number || !w.ID.IsZero() {
-			t.Errorf("write %s = number %d, id %s, want number %d and no id", id, w.MatchNumber, w.ID.Hex(), number)
-		}
-	}
-	if w := writeFor(t, *writes, "100"); w.Status != "" || w.Goals1 != nil {
-		t.Errorf("finished match inserted with status %q goals %v, want none", w.Status, w.Goals1)
+	if len(*writes) != 0 {
+		t.Errorf("writes = %+v, want none before the seed runs", *writes)
 	}
 }
 

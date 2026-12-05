@@ -5,7 +5,6 @@ package services
 import (
 	"context"
 	"log/slog"
-	"sort"
 
 	svcerr "github.com/lauralesteves/copa-guru-backend/internal/middlewares"
 	"github.com/lauralesteves/copa-guru-backend/internal/models"
@@ -40,13 +39,12 @@ func NewMatchSyncService(client football_data.FootballDataClient, matchRepo repo
 // A link is only made when exactly one stored match of the stage fits, so
 // simultaneous kickoffs are only ever linked by teams. Once linked, the
 // externalId is stored and later runs update by it. API matches that cannot
-// be linked are skipped and logged, never inserted, so a schedule change
-// cannot create duplicates. Only on an empty collection are the matches
-// inserted, numbered by kickoff.
+// be linked are skipped and logged, never inserted: the worker has no FIFA
+// match number to give them, so the seed (make seed) must run first.
 //
 // Scores and the FINISHED status are left to sync_results, which also scores
 // the predictions: this sync never writes goals, never marks a match FINISHED
-// (a new one starts SCHEDULED) and never changes a FINISHED match's status.
+// and never changes a FINISHED match's status.
 func (s *matchSyncService) SyncMatches(ctx context.Context) (*models.MatchSyncResult, error) {
 	external, err := s.client.GetWorldCupMatches(ctx)
 	if err != nil {
@@ -73,16 +71,15 @@ func (s *matchSyncService) SyncMatches(ctx context.Context) (*models.MatchSyncRe
 	}
 
 	writes, unlinked := linkMatches(incoming, stored)
-	if len(stored) == 0 {
-		writes = append(writes, numberNewMatches(unlinked)...)
-	} else {
-		for _, m := range unlinked {
-			slog.Warn("no stored match to link football-data match to",
-				"externalId", m.ExternalID, "stage", m.Stage,
-				"team1", m.Team1, "team2", m.Team2, "date", m.Date)
-		}
-		result.Skipped += len(unlinked)
+	if len(stored) == 0 && len(incoming) > 0 {
+		slog.Warn("matches collection is empty: run the seed before syncing")
 	}
+	for _, m := range unlinked {
+		slog.Warn("no stored match to link football-data match to, skipping (has the seed run?)",
+			"externalId", m.ExternalID, "stage", m.Stage,
+			"team1", m.Team1, "team2", m.Team2, "date", m.Date)
+	}
+	result.Skipped += len(unlinked)
 
 	inserted, updated, err := s.matchRepo.BulkSyncExternal(writes)
 	if err != nil {
@@ -180,25 +177,6 @@ func toSyncWrite(in, st *models.Match) *models.Match {
 		w.Status = ""
 	}
 	return w
-}
-
-// numberNewMatches numbers matches for a first import into an empty
-// collection, in kickoff order.
-func numberNewMatches(matches []*models.Match) []*models.Match {
-	writes := make([]*models.Match, 0, len(matches))
-	for _, m := range matches {
-		writes = append(writes, withoutResult(m))
-	}
-	sort.SliceStable(writes, func(i, j int) bool {
-		if !writes[i].Date.Equal(writes[j].Date) {
-			return writes[i].Date.Before(writes[j].Date)
-		}
-		return writes[i].ExternalID < writes[j].ExternalID
-	})
-	for i, w := range writes {
-		w.MatchNumber = i + 1
-	}
-	return writes
 }
 
 // withoutResult copies m without goals and without the FINISHED status,
