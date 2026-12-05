@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestRunCountsStatusesAndCorsOn429(t *testing.T) {
@@ -32,6 +33,9 @@ func TestRunCountsStatusesAndCorsOn429(t *testing.T) {
 	if res.Status[http.StatusOK] != 10 || res.Status[http.StatusTooManyRequests] != 20 {
 		t.Fatalf("status counts = %v, want 10x200 and 20x429", res.Status)
 	}
+	if res.Completed != 30 || res.Cancelled != 0 {
+		t.Fatalf("completed=%d cancelled=%d, want 30 and 0", res.Completed, res.Cancelled)
+	}
 	if res.Throttled429 != 20 || res.Throttled429C != 20 || res.Errors != 0 {
 		t.Fatalf("429=%d with CORS=%d errors=%d", res.Throttled429, res.Throttled429C, res.Errors)
 	}
@@ -50,6 +54,34 @@ func TestRunCountsTransportErrors(t *testing.T) {
 	res := run(context.Background(), http.DefaultClient, cfg)
 	if res.Errors != 3 || res.FirstError == "" {
 		t.Fatalf("errors = %d (%q), want 3", res.Errors, res.FirstError)
+	}
+}
+
+func TestRunReportsCancelledRequestsOnTimeout(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	cfg := config{URL: srv.URL, Method: http.MethodGet, Requests: 50, Concurrency: 5}
+	res := run(ctx, srv.Client(), cfg)
+
+	if res.Completed != 0 || res.Errors != 0 || res.Cancelled != 50 {
+		t.Fatalf("completed=%d errors=%d cancelled=%d, want 0/0/50", res.Completed, res.Errors, res.Cancelled)
+	}
+	var out bytes.Buffer
+	report(&out, cfg, res)
+	for _, want := range []string{"0 of 50 requests completed", "(0 req/s)", "cancelled by timeout     50"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("report missing %q:\n%s", want, out.String())
+		}
 	}
 }
 

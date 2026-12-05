@@ -40,6 +40,9 @@ type config struct {
 
 type result struct {
 	Status        map[int]int
+	Sent          int // requests handed to a worker
+	Completed     int // requests that got a response or a transport error
+	Cancelled     int // requests not sent because the timeout expired
 	Errors        int
 	FirstError    string
 	Throttled429  int
@@ -61,6 +64,13 @@ func run(ctx context.Context, client *http.Client, cfg config) result {
 			for range jobs {
 				status, cors, err := do(ctx, client, cfg)
 				mu.Lock()
+				if err != nil && ctx.Err() != nil {
+					// Aborted by the timeout: not a server or network failure.
+					res.Cancelled++
+					mu.Unlock()
+					continue
+				}
+				res.Completed++
 				if err != nil {
 					res.Errors++
 					if res.FirstError == "" {
@@ -79,16 +89,21 @@ func run(ctx context.Context, client *http.Client, cfg config) result {
 			}
 		}()
 	}
-	for i := 0; i < cfg.Requests; i++ {
+	sent := 0
+send:
+	for sent < cfg.Requests {
 		select {
 		case jobs <- struct{}{}:
+			sent++
 		case <-ctx.Done():
-			i = cfg.Requests
+			break send
 		}
 	}
 	close(jobs)
 	wg.Wait()
 	res.Duration = time.Since(start)
+	res.Sent = sent
+	res.Cancelled += cfg.Requests - sent
 	return res
 }
 
@@ -124,9 +139,13 @@ func do(ctx context.Context, client *http.Client, cfg config) (int, bool, error)
 }
 
 func report(w io.Writer, cfg config, res result) {
-	fmt.Fprintf(w, "%s %s: %d requests, concurrency %d, %s (%.0f req/s)\n",
-		cfg.Method, cfg.URL, cfg.Requests, cfg.Concurrency,
-		res.Duration.Round(time.Millisecond), float64(cfg.Requests)/res.Duration.Seconds())
+	rate := 0.0
+	if secs := res.Duration.Seconds(); secs > 0 {
+		rate = float64(res.Completed) / secs
+	}
+	fmt.Fprintf(w, "%s %s: %d of %d requests completed, concurrency %d, %s (%.0f req/s)\n",
+		cfg.Method, cfg.URL, res.Completed, cfg.Requests, cfg.Concurrency,
+		res.Duration.Round(time.Millisecond), rate)
 	codes := make([]int, 0, len(res.Status))
 	for c := range res.Status {
 		codes = append(codes, c)
@@ -137,6 +156,9 @@ func report(w io.Writer, cfg config, res result) {
 	}
 	if res.Errors > 0 {
 		fmt.Fprintf(w, "  transport errors         %d (first: %s)\n", res.Errors, res.FirstError)
+	}
+	if res.Cancelled > 0 {
+		fmt.Fprintf(w, "  cancelled by timeout     %d\n", res.Cancelled)
 	}
 	if res.Throttled429 > 0 && cfg.Origin != "" {
 		fmt.Fprintf(w, "429 with Access-Control-Allow-Origin: %d of %d\n", res.Throttled429C, res.Throttled429)
@@ -172,7 +194,7 @@ func main() {
 	}
 	res := run(ctx, client, cfg)
 	report(os.Stdout, cfg, res)
-	if res.Errors == cfg.Requests {
+	if res.Completed == 0 || res.Errors == res.Completed {
 		os.Exit(1)
 	}
 }
