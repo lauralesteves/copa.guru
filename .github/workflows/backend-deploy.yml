@@ -29,5 +29,25 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
 
+      # Optional repository variables (Settings > Secrets and variables >
+      # Actions > Variables). Only the ones that are set are passed; parameters
+      # left out keep the value of the previous deploy.
       - name: Build & Deploy
-        run: sam build && sam deploy --no-confirm-changeset
+        env:
+          API_DOMAIN_NAME: ${{ vars.API_DOMAIN_NAME }}
+          API_CERTIFICATE_ARN: ${{ vars.API_CERTIFICATE_ARN }}
+          HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
+          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+        run: |
+          overrides=()
+          if [ -n "$API_DOMAIN_NAME" ]; then overrides+=("ApiDomainName=$API_DOMAIN_NAME"); fi
+          if [ -n "$API_CERTIFICATE_ARN" ]; then overrides+=("ApiCertificateArn=$API_CERTIFICATE_ARN"); fi
+          if [ -n "$HOSTED_ZONE_ID" ]; then overrides+=("HostedZoneId=$HOSTED_ZONE_ID"); fi
+          if [ -n "$CORS_ALLOWED_ORIGINS" ]; then overrides+=("CorsAllowedOrigins=$CORS_ALLOWED_ORIGINS"); fi
+
+          sam build
+          if [ ${#overrides[@]} -gt 0 ]; then
+            sam deploy --no-confirm-changeset --parameter-overrides "${overrides[@]}"
+          else
+            sam deploy --no-confirm-changeset
+          fi
