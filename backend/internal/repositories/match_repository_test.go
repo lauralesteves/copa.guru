@@ -328,6 +328,40 @@ func TestMatchUpdateResult_NotFound(t *testing.T) {
 	}
 }
 
+// --- UpdateStatus ---
+
+func TestMatchUpdateStatus_ClearsScore(t *testing.T) {
+	repo, cleanup := setupMatchRepo(t)
+	defer cleanup()
+
+	upsertMatches(t, repo, newMatch(1, "A", "GROUP_STAGE", models.MatchStatusLive, kickoff))
+	if err := repo.UpdateResult(1, 2, 1, models.MatchStatusLive); err != nil {
+		t.Fatalf("UpdateResult() error: %v", err)
+	}
+
+	if err := repo.UpdateStatus(1, models.MatchStatusPostponed); err != nil {
+		t.Fatalf("UpdateStatus() error: %v", err)
+	}
+
+	found, _ := repo.FindByMatchNumber(1)
+	if found.Status != models.MatchStatusPostponed {
+		t.Errorf("status = %s, want POSTPONED", found.Status)
+	}
+	if found.Goals1 != nil || found.Goals2 != nil {
+		t.Errorf("goals = %v-%v, want cleared", found.Goals1, found.Goals2)
+	}
+}
+
+func TestMatchUpdateStatus_NotFound(t *testing.T) {
+	repo, cleanup := setupMatchRepo(t)
+	defer cleanup()
+
+	err := repo.UpdateStatus(99, models.MatchStatusCancelled)
+	if !errors.Is(err, ErrMatchNotFound) {
+		t.Errorf("UpdateStatus() error = %v, want ErrMatchNotFound", err)
+	}
+}
+
 // --- BulkUpsert ---
 
 func TestMatchBulkUpsert(t *testing.T) {
