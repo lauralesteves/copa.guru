@@ -19,16 +19,16 @@ deploy:
 	sam build && sam deploy --config-env $(ENV)
 
 test:
-	@go test -race -cover ./... 2>&1 || echo "no test packages found"
+	go test -race -cover ./...
 
 test-ci:
-	@go test -race -cover -count=1 -failfast -parallel=4 ./... 2>&1 || echo "no test packages found"
+	go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
 
 mocks:
 	go generate ./...
 
 clean:
-	rm -rf .aws-sam
+	rm -rf .aws-sam coverage.out
 
 db\:init:
 	@set -a && . ./.env && set +a && mongosh "$$MONGODB_DSN/$$MONGODB_DATABASE_NAME" < docs/mongodb/init.mongodb.js
