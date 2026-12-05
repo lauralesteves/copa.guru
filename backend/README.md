@@ -207,7 +207,9 @@ Em **Settings > Secrets and variables > Actions > Variables**:
 
 | Variável | Parâmetro do template | Descrição |
 |-|-|-|
-| `CALCULATE_SCORES_FUNCTION_NAME` | `CalculateScoresFunctionName` | Nome da Lambda `calculate_scores` invocada pelo `sync_results`. Vazia ou ausente, o parâmetro não é enviado e o template usa o padrão (`""`, invocação desativada) |
+| `REBUILD_LEADERBOARD_FUNCTION_NAME` | `RebuildLeaderboardFunctionName` | Nome da Lambda de rebuild do leaderboard. Só é enviada quando a variável está definida e não vazia |
+
+Atenção: um parâmetro omitido em `--parameter-overrides` **não** volta ao padrão do template numa stack existente. O `sam deploy` envia `UsePreviousValue=True` para parâmetros omitidos, então eles mantêm o valor atual da stack; o `Default` do template só vale na criação da stack ou para parâmetros novos. Para limpar um parâmetro opcional que já tem valor, é preciso enviá-lo explicitamente vazio (ex.: um deploy manual com `--parameter-overrides RebuildLeaderboardFunctionName=""`).
 
 Ao adicionar um parâmetro novo ao `template.yml` sem valor padrão seguro, inclua o secret correspondente no passo **Deploy** do workflow e nesta tabela.
 
