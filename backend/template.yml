@@ -62,9 +62,12 @@ Parameters:
     Default: ""
   CalculateScoresFunctionName:
     Type: String
-    Description: Name of the calculate_scores worker Lambda invoked by sync_results when a match finishes.
-    Default: "copa-guru-calculate-scores"
-    AllowedPattern: "^[a-zA-Z0-9-_]+$"
+    Description: Name of the calculate_scores worker Lambda invoked by sync_results when a match finishes. Empty disables the invocation (logged and skipped).
+    Default: ""
+    AllowedPattern: "^[a-zA-Z0-9-_]*$"
+
+Conditions:
+  HasCalculateScoresFunction: !Not [!Equals [!Ref CalculateScoresFunctionName, ""]]
 
 Resources:
   CopaGuruApi:
@@ -262,8 +265,11 @@ Resources:
           FOOTBALL_DATA_API_KEY: !Ref FootballDataAPIKey
           CALCULATE_SCORES_FUNCTION: !Ref CalculateScoresFunctionName
       Policies:
-        - LambdaInvokePolicy:
-            FunctionName: !Ref CalculateScoresFunctionName
+        - !If
+          - HasCalculateScoresFunction
+          - LambdaInvokePolicy:
+              FunctionName: !Ref CalculateScoresFunctionName
+          - !Ref AWS::NoValue
       Events:
         Schedule:
           Type: Schedule
