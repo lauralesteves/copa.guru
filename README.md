@@ -81,6 +81,11 @@ As traduções ficam em `frontend/src/i18n/translations.ts`. Arquivos HTML por i
 
 ## Como Rodar
 
+Documentação detalhada de cada projeto (estrutura, comandos e configuração):
+
+- [backend/README.md](backend/README.md)
+- [frontend/README.md](frontend/README.md)
+
 ### Pré-requisitos
 
 #### Frontend
