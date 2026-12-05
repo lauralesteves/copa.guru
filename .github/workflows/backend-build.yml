@@ -6,6 +6,7 @@ name: Backend Build
 on:
   pull_request:
   workflow_dispatch:
+  # Reused by backend-deploy.yml so a deploy only runs after the tests pass.
   workflow_call:
     inputs:
       full-run:
