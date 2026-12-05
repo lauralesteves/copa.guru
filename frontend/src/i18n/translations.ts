@@ -295,7 +295,8 @@ export const translations: Record<Locale, Translations> = {
       predictions: 'Palpites',
       you: 'Você',
       yourPosition: 'Sua posição',
-      notRanked: 'Você ainda não está no ranking. Faça seus palpites para entrar na disputa!',
+      notRanked:
+        'Você ainda não está no ranking. Faça seus palpites para entrar na disputa!',
       participants: '{count} participantes',
       empty: 'Ninguém pontuou ainda. Volte depois dos primeiros jogos!',
       error: 'Não foi possível carregar o ranking.',
@@ -453,7 +454,8 @@ export const translations: Record<Locale, Translations> = {
       predictions: 'Predictions',
       you: 'You',
       yourPosition: 'Your position',
-      notRanked: 'You are not on the leaderboard yet. Make your predictions to join!',
+      notRanked:
+        'You are not on the leaderboard yet. Make your predictions to join!',
       participants: '{count} players',
       empty: 'Nobody has scored yet. Come back after the first matches!',
       error: 'Could not load the leaderboard.',
@@ -611,9 +613,11 @@ export const translations: Record<Locale, Translations> = {
       predictions: 'Pronósticos',
       you: 'Tú',
       yourPosition: 'Tu posición',
-      notRanked: 'Todavía no estás en la clasificación. ¡Haz tus pronósticos para participar!',
+      notRanked:
+        'Todavía no estás en la clasificación. ¡Haz tus pronósticos para participar!',
       participants: '{count} participantes',
-      empty: 'Nadie ha sumado puntos todavía. ¡Vuelve después de los primeros partidos!',
+      empty:
+        'Nadie ha sumado puntos todavía. ¡Vuelve después de los primeros partidos!',
       error: 'No se pudo cargar la clasificación.',
       retry: 'Reintentar',
       previous: 'Anterior',

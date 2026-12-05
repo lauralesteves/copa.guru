@@ -35,7 +35,9 @@ const PrivacyPolicy = lazy(() =>
   import('./components/Legal/PrivacyPolicy').then((m) => ({ default: m.PrivacyPolicy })),
 );
 const LeaderboardPage = lazy(() =>
-  import('./components/Leaderboard/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })),
+  import('./components/Leaderboard/LeaderboardPage').then((m) => ({
+    default: m.LeaderboardPage,
+  })),
 );
 const Terms = lazy(() =>
   import('./components/Legal/Terms').then((m) => ({ default: m.Terms })),
