@@ -34,8 +34,15 @@ Globals:
     # integration can only return one fixed Access-Control-Allow-Origin, and
     # the API serves several origins (CorsAllowedOrigins). CorsPreflightFunction
     # answers OPTIONS and middlewares.WithCors decorates every response.
-    # Errors raised by API Gateway itself (authorizer denials, throttling)
-    # echo the request Origin so the frontend can read them; they carry no data.
+    # Errors raised by API Gateway itself (authorizer denials, unknown routes,
+    # throttling) never reach a Lambda, so they echo the request Origin to let
+    # the frontend read the status (401 triggers the refresh flow, 429 the
+    # retry). This bypasses the allowlist for those bodies on purpose: they
+    # are generic messages with no user data, Access-Control-Allow-Credentials
+    # is never sent and the API authenticates with a Bearer header (no
+    # cookies), so a foreign origin learns nothing it could not get with curl.
+    # THROTTLED is listed explicitly to add Retry-After; it overrides
+    # DEFAULT_4XX for 429s, so it repeats the CORS headers.
     GatewayResponses:
       DEFAULT_4XX:
         ResponseParameters:
@@ -51,6 +58,17 @@ Globals:
             Access-Control-Allow-Headers: "'Content-Type,Authorization'"
             Access-Control-Allow-Methods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
             Vary: "'Origin'"
+      THROTTLED:
+        StatusCode: "429"
+        ResponseParameters:
+          Headers:
+            Access-Control-Allow-Origin: "method.request.header.Origin"
+            Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            Access-Control-Allow-Methods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
+            Vary: "'Origin'"
+            Retry-After: "'1'"
+        ResponseTemplates:
+          application/json: '{"message":"Too Many Requests"}'
 
 Parameters:
   MongoDBDSN:
@@ -87,6 +105,39 @@ Parameters:
     Description: Name of the calculate_scores worker Lambda invoked by sync_results when a match finishes. Empty disables the invocation (logged and skipped).
     Default: ""
     AllowedPattern: "^[a-zA-Z0-9-_]*$"
+  # API Gateway throttling (token bucket, per stage, shared by all clients).
+  # Stage limits cannot exceed the account limit of the region (10,000 rps,
+  # burst 5,000 by default, shared by every API of the account).
+  ApiThrottlingRateLimit:
+    Type: Number
+    Description: Steady-state requests per second allowed on every route (stage default).
+    Default: 100
+    MinValue: 1
+  ApiThrottlingBurstLimit:
+    Type: Number
+    Description: Burst (token bucket size) allowed on every route (stage default).
+    Default: 200
+    MinValue: 1
+  AuthThrottlingRateLimit:
+    Type: Number
+    Description: Requests per second allowed on the public auth routes (POST /auth/google, POST /auth/refresh).
+    Default: 20
+    MinValue: 1
+  AuthThrottlingBurstLimit:
+    Type: Number
+    Description: Burst allowed on the public auth routes.
+    Default: 40
+    MinValue: 1
+  AdminThrottlingRateLimit:
+    Type: Number
+    Description: Requests per second allowed on the admin routes (Basic auth).
+    Default: 2
+    MinValue: 1
+  AdminThrottlingBurstLimit:
+    Type: Number
+    Description: Burst allowed on the admin routes.
+    Default: 5
+    MinValue: 1
   CorsAllowedOrigins:
     Type: CommaDelimitedList
     Description: Origins allowed to call the API from a browser (exact scheme://host[:port], comma separated; "*" allows any origin).
@@ -135,6 +186,27 @@ Resources:
     Properties:
       Name: CopaGuruApi
       StageName: Prod
+      # Throttling: "/*" + "*" is the stage default; the other entries are
+      # stricter per-route overrides. ResourcePath encodes "/" as "~1" and
+      # must name an existing route, or the stage update fails. The
+      # tests in template_test.go check both.
+      MethodSettings:
+        - ResourcePath: "/*"
+          HttpMethod: "*"
+          ThrottlingRateLimit: !Ref ApiThrottlingRateLimit
+          ThrottlingBurstLimit: !Ref ApiThrottlingBurstLimit
+        - ResourcePath: "/auth~1google"
+          HttpMethod: POST
+          ThrottlingRateLimit: !Ref AuthThrottlingRateLimit
+          ThrottlingBurstLimit: !Ref AuthThrottlingBurstLimit
+        - ResourcePath: "/auth~1refresh"
+          HttpMethod: POST
+          ThrottlingRateLimit: !Ref AuthThrottlingRateLimit
+          ThrottlingBurstLimit: !Ref AuthThrottlingBurstLimit
+        - ResourcePath: "/admin~1matches~1{matchNumber}~1result"
+          HttpMethod: PUT
+          ThrottlingRateLimit: !Ref AdminThrottlingRateLimit
+          ThrottlingBurstLimit: !Ref AdminThrottlingBurstLimit
 
   # Custom domain (api.copa.guru). Edge-optimized like CopaGuruApi, so the
   # certificate must live in us-east-1 (the stack region).
@@ -214,7 +286,10 @@ Resources:
           ADMIN_PASSWORD: !Ref AdminPassword
 
   # Answers the CORS preflight (OPTIONS) of every route. Add an event here
-  # for each new API path.
+  # for each new API path (template_test.go fails otherwise). A single
+  # /{proxy+} OPTIONS route does not work: API Gateway matches the most
+  # specific resource first and does not fall back to another resource when
+  # the method is missing there.
   CorsPreflightFunction:
     Type: AWS::Serverless::Function
     Metadata:
