@@ -58,6 +58,17 @@ func GetQueryStringInt(request events.APIGatewayProxyRequest, param string, defa
 	return result
 }
 
+// GetQueryStringOffset parses a pagination offset: any integer >= 0, with no
+// upper bound. Missing, invalid or negative values fall back to 0.
+func GetQueryStringOffset(request events.APIGatewayProxyRequest, param string) int64 {
+	if value := GetQueryString(request, param); value != "" {
+		if parsed, err := strconv.ParseInt(value, 10, 64); err == nil && parsed >= 0 {
+			return parsed
+		}
+	}
+	return 0
+}
+
 func SuccessResponse(data interface{}, statusCode int) events.APIGatewayProxyResponse {
 	resp := events.APIGatewayProxyResponse{
 		StatusCode: statusCode,

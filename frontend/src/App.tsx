@@ -46,6 +46,11 @@ const PrivacyPolicy = lazy(() =>
     default: m.PrivacyPolicy,
   })),
 );
+const LeaderboardPage = lazy(() =>
+  import('./components/Leaderboard/LeaderboardPage').then((m) => ({
+    default: m.LeaderboardPage,
+  })),
+);
 const Terms = lazy(() =>
   import('./components/Legal/Terms').then((m) => ({ default: m.Terms })),
 );
@@ -161,6 +166,12 @@ function LocaleLayout() {
   );
 }
 
+const leaderboardElement = (
+  <Suspense fallback={<SectionSkeleton lines={4} />}>
+    <LeaderboardPage />
+  </Suspense>
+);
+
 function App() {
   return (
     <Routes>
@@ -199,10 +210,13 @@ function App() {
             </Suspense>
           }
         />
+        <Route path="/palpites/leaderboard" element={leaderboardElement} />
         {/* English */}
         <Route path="/en" element={<HomePage />} />
+        <Route path="/en/palpites/leaderboard" element={leaderboardElement} />
         {/* Spanish */}
         <Route path="/es" element={<HomePage />} />
+        <Route path="/es/palpites/leaderboard" element={leaderboardElement} />
         {/* Fallback */}
         <Route path="*" element={<HomePage />} />
       </Route>
