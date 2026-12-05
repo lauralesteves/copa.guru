@@ -15,6 +15,18 @@ bun install
 
 O script `prepare` do `package.json` instala o hook `pre-push` do repositório (`scripts/pre-push` na raiz), que roda o build do frontend e/ou do backend antes de cada push quando há mudanças neles.
 
+## Variáveis de ambiente
+
+O Vite lê variáveis com prefixo `VITE_` de arquivos `.env*` em `frontend/` (veja a [documentação do Vite](https://vite.dev/guide/env-and-mode)). Para desenvolvimento local, crie um `.env.local` (ignorado pelo git):
+
+```bash
+VITE_API_URL=http://localhost:3000
+```
+
+| Variável | Descrição |
+|-|-|
+| `VITE_API_URL` | URL base da API do backend, sem barra no final. Padrão: `http://localhost:3000` (`make run` do backend). Precisa ser definida no build de produção |
+
 ## Comandos
 
 ### Make
@@ -58,6 +70,7 @@ frontend/
 ├── src/
 │   ├── components/
 │   │   ├── 3d/                 # Cenas Three.js (estádio, troféu, partículas)
+│   │   ├── Auth/               # AuthProvider (sessão do usuário)
 │   │   ├── Footer/
 │   │   ├── GithubCorner/
 │   │   ├── Globe/              # Globo 3D com as seleções classificadas
@@ -72,9 +85,9 @@ frontend/
 │   │   ├── ui/                 # Componentes genéricos (Flag, skeleton, contador)
 │   │   └── EasterEgg.tsx
 │   ├── data/                   # Fetch do JSON e constantes (grupos, partidas, seleções, coordenadas)
-│   ├── hooks/                  # Hooks customizados (dados, palpites, classificação, Konami Code)
+│   ├── hooks/                  # Hooks customizados (dados, palpites, classificação, auth, Konami Code)
 │   ├── i18n/                   # Traduções, contexto de locale e meta tags
-│   ├── lib/                    # Cálculos de classificação e chaveamento do mata-mata
+│   ├── lib/                    # API client, tokens de sessão, classificação e chaveamento do mata-mata
 │   ├── types/                  # Tipos TypeScript
 │   ├── App.tsx                 # Rotas
 │   ├── main.tsx                # Entrypoint
@@ -99,6 +112,13 @@ frontend/
 | `/termos` | Termos de uso |
 
 As traduções ficam em `src/i18n/translations.ts`. Após o build do Vite, `scripts/generate-html.ts` gera um HTML para cada rota acima com título, descrição e tags Open Graph no idioma correto.
+
+## API e autenticação
+
+- `src/lib/api.ts`: client HTTP sobre `fetch` nativo. Expõe `apiRequest` e funções por domínio (`authApi`, `leaderboardApi`, `matchesApi`, `predictionsApi`), tipadas com os DTOs do backend em `src/types/api.ts`. Erros viram `ApiError` (com `status` e a mensagem do backend). Os endpoints de palpites (#25) ainda não existem no backend.
+- Requisições autenticadas enviam `Authorization: Bearer <accessToken>`. Em um 401, a sessão é renovada uma única vez via `POST /auth/refresh` (requisições simultâneas compartilham o mesmo refresh) e a requisição é repetida. Se o próprio refresh falhar com 401, a sessão é encerrada.
+- `src/lib/tokenStorage.ts`: o access token fica só em memória; o refresh token fica no `localStorage` (`copa-guru-refresh-token`).
+- `src/components/Auth/AuthProvider.tsx` envolve a app em `main.tsx` e restaura a sessão ao carregar a página quando existe refresh token. Nos componentes, use `useAuth()` (`src/hooks/useAuth.ts`): `status`, `user`, `accessToken`, `isAuthenticated`, `login(code, redirectUri?)`, `logout()` e `refresh()`.
 
 ## CI/CD
 
