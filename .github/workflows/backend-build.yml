@@ -3,25 +3,91 @@ name: Backend Build
 on:
   pull_request:
     branches: ['*']
-    paths: ['backend/**']
+    paths: ['backend/**', '.github/workflows/backend-build.yml']
   workflow_dispatch:
+
+concurrency:
+  group: backend-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 defaults:
   run:
     working-directory: backend
 
 jobs:
-  build:
+  test:
+    name: Backend Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      MONGODB_TEST_DSN: mongodb://localhost:27017
+      MONGODB_TEST_DATABASE_NAME: copa_guru_test
+
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25'
+          cache-dependency-path: backend/go.sum
+
+      - name: Verify modules
+        run: go mod verify
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::Files not formatted with gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
 
       - name: Build
         run: go build ./...
 
       - name: Test
-        run: go test -race -cover ./... || echo "no test packages found"
+        run: make test-ci
+
+      - name: Coverage summary
+        if: always() && hashFiles('backend/coverage.out') != ''
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {print $3}')
+          {
+            echo "## Backend coverage"
+            echo
+            echo "**Total:** ${total}"
+            echo
+            echo "<details><summary>Per function</summary>"
+            echo
+            echo '```'
+            go tool cover -func=coverage.out
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always() && hashFiles('backend/coverage.out') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/coverage.out
+          retention-days: 14
