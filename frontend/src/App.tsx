@@ -37,6 +37,12 @@ const PrivacyPolicy = lazy(() =>
 const Terms = lazy(() =>
   import('./components/Legal/Terms').then((m) => ({ default: m.Terms })),
 );
+const PredictionsPage = lazy(() =>
+  import('./components/Predictions/PredictionsPage').then((m) => ({ default: m.PredictionsPage })),
+);
+const GoogleCallbackPage = lazy(() =>
+  import('./components/Auth/GoogleCallbackPage').then((m) => ({ default: m.GoogleCallbackPage })),
+);
 
 function ScrollProgress() {
   const [width, setWidth] = useState(0);
@@ -122,6 +128,8 @@ function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/privacidade" element={<Suspense fallback={<SectionSkeleton lines={3} />}><PrivacyPolicy /></Suspense>} />
         <Route path="/termos" element={<Suspense fallback={<SectionSkeleton lines={3} />}><Terms /></Suspense>} />
+        <Route path="/palpites" element={<Suspense fallback={<SectionSkeleton lines={3} />}><PredictionsPage /></Suspense>} />
+        <Route path="/palpites/callback" element={<Suspense fallback={<SectionSkeleton lines={3} />}><GoogleCallbackPage /></Suspense>} />
         {/* English */}
         <Route path="/en" element={<HomePage />} />
         {/* Spanish */}

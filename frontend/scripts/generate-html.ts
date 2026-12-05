@@ -17,6 +17,8 @@ const routes: Route[] = [
   { path: 'index.html', locale: 'pt' },
   { path: 'privacidade/index.html', locale: 'pt' },
   { path: 'termos/index.html', locale: 'pt' },
+  { path: 'palpites/index.html', locale: 'pt' },
+  { path: 'palpites/callback/index.html', locale: 'pt' },
   { path: 'en/index.html', locale: 'en' },
   { path: 'es/index.html', locale: 'es' },
 ];
