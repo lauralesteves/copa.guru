@@ -1,4 +1,4 @@
-.PHONY: up down run build test test-ci mocks clean db\:init db\:indexes db\:seed seed local-user
+.PHONY: up down run build deploy test test-ci mocks clean db\:init db\:indexes db\:seed seed local-user
 
 up:
 	docker compose up -d
@@ -11,6 +11,12 @@ run: build
 
 build: clean
 	sam build
+
+# Builds and deploys the stack. ENV=prod uses [prod] from samconfig.toml.
+# Changeset confirmation stays interactive (confirm_changeset = true).
+ENV ?= default
+deploy:
+	sam build && sam deploy --config-env $(ENV)
 
 test:
 	@go test -race -cover ./... 2>&1 || echo "no test packages found"
