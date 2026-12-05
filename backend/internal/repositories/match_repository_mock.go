@@ -42,6 +42,22 @@ func (m *MockMatchRepository) EXPECT() *MockMatchRepositoryMockRecorder {
 	return m.recorder
 }
 
+// BulkSyncExternal mocks base method.
+func (m *MockMatchRepository) BulkSyncExternal(matches []*models.Match) (int, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BulkSyncExternal", matches)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// BulkSyncExternal indicates an expected call of BulkSyncExternal.
+func (mr *MockMatchRepositoryMockRecorder) BulkSyncExternal(matches any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BulkSyncExternal", reflect.TypeOf((*MockMatchRepository)(nil).BulkSyncExternal), matches)
+}
+
 // BulkUpsert mocks base method.
 func (m *MockMatchRepository) BulkUpsert(matches []*models.Match) (int, int, error) {
 	m.ctrl.T.Helper()
