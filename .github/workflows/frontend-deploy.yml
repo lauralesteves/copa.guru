@@ -3,7 +3,7 @@ name: Frontend Deploy
 on:
   push:
     branches: [main]
-    paths: ['frontend/**']
+    paths: ['frontend/**', '.github/workflows/frontend-deploy.yml']
   workflow_dispatch:
 
 defaults:
@@ -30,5 +30,17 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
 
+      # Vite inlines VITE_* at build time. Set them as repository variables
+      # (Settings > Secrets and variables > Actions > Variables).
       - name: Build & Deploy
-        run: make deploy
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::warning::VITE_API_URL is not set; the app will call http://localhost:3000."
+          fi
+          if [ -z "$VITE_GOOGLE_CLIENT_ID" ]; then
+            echo "::warning::VITE_GOOGLE_CLIENT_ID is not set; Google login will be disabled."
+          fi
+          make deploy

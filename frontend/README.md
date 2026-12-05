@@ -29,6 +29,8 @@ VITE_GOOGLE_CLIENT_ID=<client-id>.apps.googleusercontent.com
 | `VITE_API_URL` | URL base da API do backend, sem barra no final. Padrão: `http://localhost:3000` (`make run` do backend). Precisa ser definida no build de produção |
 | `VITE_GOOGLE_CLIENT_ID` | Client ID OAuth 2.0 (tipo "Aplicativo da Web") do Google Cloud, o mesmo `GOOGLE_CLIENT_ID` do backend. Sem ela, o botão "Entrar com Google" aparece desabilitado. Precisa ser definida no build de produção |
 
+Em produção, o workflow `frontend-deploy.yml` lê as duas das variáveis de repositório do GitHub (Settings > Secrets and variables > Actions > Variables) com os mesmos nomes. Se alguma faltar, o deploy segue, mas registra um aviso no log.
+
 ## Comandos
 
 ### Make
