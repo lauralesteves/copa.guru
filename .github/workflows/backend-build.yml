@@ -1,13 +1,20 @@
 name: Backend Build
 
+# No `paths` filter on purpose: "Backend Test" is meant to be a required check,
+# so it must report on every PR. The job decides below whether backend code
+# changed and skips the heavy steps (still succeeding) when it didn't.
 on:
   pull_request:
-    branches: ['*']
-    paths: ['backend/**', '.github/workflows/backend-build.yml']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      full-run:
+        description: Always run the full test suite, regardless of changed paths
+        type: boolean
+        default: true
 
 concurrency:
-  group: backend-build-${{ github.event.pull_request.number || github.ref }}
+  group: backend-build-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -37,19 +44,45 @@ jobs:
     env:
       MONGODB_TEST_DSN: mongodb://localhost:27017
       MONGODB_TEST_DATABASE_NAME: copa_guru_test
+      MONGODB_TEST_REQUIRED: '1'
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # On pull_request HEAD is the merge commit; HEAD^1 is the base tip.
+          fetch-depth: 2
+
+      - name: Detect backend changes
+        id: changes
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          FULL_RUN: ${{ inputs.full-run }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ] || [ "$FULL_RUN" = "true" ]; then
+            backend=true
+          elif git diff --name-only HEAD^1 HEAD | grep -qE '^(backend/|\.github/workflows/backend-build\.yml$)'; then
+            backend=true
+          else
+            backend=false
+          fi
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          if [ "$backend" = "false" ]; then
+            echo "No backend changes in this PR, skipping backend checks." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/setup-go@v5
+        if: steps.changes.outputs.backend == 'true'
         with:
           go-version: '1.25'
           cache-dependency-path: backend/go.sum
 
       - name: Verify modules
+        if: steps.changes.outputs.backend == 'true'
         run: go mod verify
 
       - name: Check formatting
+        if: steps.changes.outputs.backend == 'true'
         run: |
           unformatted=$(gofmt -l .)
           if [ -n "$unformatted" ]; then
@@ -59,12 +92,15 @@ jobs:
           fi
 
       - name: Vet
+        if: steps.changes.outputs.backend == 'true'
         run: go vet ./...
 
       - name: Build
+        if: steps.changes.outputs.backend == 'true'
         run: go build ./...
 
       - name: Test
+        if: steps.changes.outputs.backend == 'true'
         run: make test-ci
 
       - name: Coverage summary
