@@ -19,6 +19,10 @@ import (
 // but its score calculation could not be started.
 var ErrScoringTrigger = errors.New("failed to trigger score calculation")
 
+// OverdueScheduledWindow is how far back a match still SCHEDULED after its
+// kickoff keeps the worker active, waiting for its result.
+const OverdueScheduledWindow = 7 * 24 * time.Hour
+
 // syncResultsExternalStatuses are the football-data.org statuses fetched on
 // each run: matches in play and finished ones.
 var syncResultsExternalStatuses = []string{
@@ -86,7 +90,11 @@ func (s *syncResultsService) SyncResults(ctx context.Context) (*models.SyncResul
 	return summary, nil
 }
 
-// hasActiveMatches reports whether a match is LIVE or SCHEDULED for today (UTC).
+// hasActiveMatches reports whether a match is LIVE, SCHEDULED for today
+// (UTC) or SCHEDULED with a kickoff in the last OverdueScheduledWindow. The
+// overdue ones are matches whose result was never synced (e.g. the API failed
+// while they were played, or sync_matches stored them before they finished);
+// the window keeps a postponed match left SCHEDULED from polling forever.
 func (s *syncResultsService) hasActiveMatches() (bool, error) {
 	matches, err := s.matchRepo.FindByStatus([]models.MatchStatus{
 		models.MatchStatusScheduled,
@@ -99,13 +107,14 @@ func (s *syncResultsService) hasActiveMatches() (bool, error) {
 	now := s.now().UTC()
 	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	endOfDay := startOfDay.AddDate(0, 0, 1)
+	overdueFrom := now.Add(-OverdueScheduledWindow)
 
 	for _, m := range matches {
 		if m.Status == models.MatchStatusLive {
 			return true, nil
 		}
 		date := m.Date.UTC()
-		if !date.Before(startOfDay) && date.Before(endOfDay) {
+		if !date.Before(overdueFrom) && date.Before(endOfDay) {
 			return true, nil
 		}
 	}

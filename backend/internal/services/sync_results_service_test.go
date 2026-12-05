@@ -80,8 +80,8 @@ func TestSyncResults_NoActiveMatches_Skips(t *testing.T) {
 	m, svc := setupSyncResultsService(t)
 
 	m.repo.EXPECT().FindByStatus(activeStatuses()).Return([]*models.Match{
-		localMatch(1, models.MatchStatusScheduled, syncNow.AddDate(0, 0, -1), nil, nil), // yesterday, stale
-		localMatch(2, models.MatchStatusScheduled, syncNow.AddDate(0, 0, 1), nil, nil),  // tomorrow
+		localMatch(1, models.MatchStatusScheduled, syncNow.Add(-OverdueScheduledWindow-time.Minute), nil, nil), // overdue beyond the window
+		localMatch(2, models.MatchStatusScheduled, syncNow.AddDate(0, 0, 1), nil, nil),                         // tomorrow
 	}, nil)
 	// no API call expected
 
@@ -94,11 +94,13 @@ func TestSyncResults_NoActiveMatches_Skips(t *testing.T) {
 	}
 }
 
-func TestSyncResults_ScheduledToday_Runs(t *testing.T) {
+func TestSyncResults_ScheduledTodayOrOverdue_Runs(t *testing.T) {
 	for name, date := range map[string]time.Time{
 		"start of day": time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC),
 		"end of day":   time.Date(2026, 6, 15, 23, 59, 0, 0, time.UTC),
 		"other zone":   time.Date(2026, 6, 15, 20, 0, 0, 0, time.FixedZone("BRT", -3*3600)), // 23:00 UTC
+		"yesterday":    syncNow.AddDate(0, 0, -1),                                           // overdue, result not synced
+		"window edge":  syncNow.Add(-OverdueScheduledWindow),                                // oldest overdue still active
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, svc := setupSyncResultsService(t)
