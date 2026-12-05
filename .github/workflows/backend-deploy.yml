@@ -72,6 +72,10 @@ jobs:
           ADMIN_USER: ${{ secrets.ADMIN_USER }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           REBUILD_LEADERBOARD_FUNCTION_NAME: ${{ vars.REBUILD_LEADERBOARD_FUNCTION_NAME }}
+          API_DOMAIN_NAME: ${{ vars.API_DOMAIN_NAME }}
+          API_CERTIFICATE_ARN: ${{ vars.API_CERTIFICATE_ARN }}
+          HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
+          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
         run: |
           set -euo pipefail
 
@@ -109,6 +113,10 @@ jobs:
           add_param AdminUser                   ADMIN_USER                     required
           add_param AdminPassword               ADMIN_PASSWORD                 required
           add_param RebuildLeaderboardFunctionName REBUILD_LEADERBOARD_FUNCTION_NAME optional
+          add_param ApiDomainName               API_DOMAIN_NAME                optional
+          add_param ApiCertificateArn           API_CERTIFICATE_ARN            optional
+          add_param HostedZoneId                HOSTED_ZONE_ID                 optional
+          add_param CorsAllowedOrigins          CORS_ALLOWED_ORIGINS           optional
 
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing required GitHub secrets: ${missing[*]}"
