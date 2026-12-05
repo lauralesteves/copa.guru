@@ -1,4 +1,4 @@
-.PHONY: up down run build deploy test test-ci mocks clean db\:init db\:indexes db\:seed seed local-user
+.PHONY: up down run build deploy test test-ci mocks clean db\:init db\:indexes db\:seed seed local-user load-check
 
 up:
 	docker compose up -d
@@ -47,3 +47,12 @@ seed:
 local-user:
 	@test -n "$(CREDS)" || (echo "usage: make local-user CREDS=email:password" && exit 1)
 	@set -a && . ./.env && set +a && go run scripts/create-local-user/main.go "$(CREDS)"
+
+# Fires N requests (C concurrent) at URL and prints the status counts, to check
+# the API Gateway throttling after a deploy. Not run by CI. Example:
+#   make load-check URL=https://<api-id>.execute-api.us-east-1.amazonaws.com/Prod/health N=600 C=100
+N ?= 300
+C ?= 50
+load-check:
+	@test -n "$(URL)" || (echo "usage: make load-check URL=<api url> [N=300] [C=50] [METHOD=GET] [ORIGIN=https://copa.guru]" && exit 1)
+	@go run ./scripts/load-check -url "$(URL)" -n $(N) -c $(C) $(if $(METHOD),-method $(METHOD)) $(if $(ORIGIN),-origin "$(ORIGIN)")
