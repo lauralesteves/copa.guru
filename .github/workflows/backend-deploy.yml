@@ -8,6 +8,7 @@ on:
 
 # Deploys are serialized and never cancelled mid-flight: cancelling a
 # CloudFormation update can leave the stack in UPDATE_ROLLBACK states.
+# Distinct from the reused test workflow's group (backend-build-<event>-<ref>).
 concurrency:
   group: backend-deploy
   cancel-in-progress: false
@@ -19,6 +20,8 @@ jobs:
   test:
     name: Backend Test
     uses: ./.github/workflows/backend-build.yml
+    with:
+      full-run: true
 
   deploy:
     name: Backend Deploy
