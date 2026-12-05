@@ -53,7 +53,7 @@ const user: UserDTO = {
 };
 
 function button(): HTMLButtonElement {
-  return screen.getByRole('button', { name: /google/i }) as HTMLButtonElement;
+  return screen.getByRole('button') as HTMLButtonElement;
 }
 
 describe('GoogleLoginButton', () => {
@@ -128,6 +128,24 @@ describe('GoogleLoginButton', () => {
 
     expect(google.redirect).toHaveBeenCalledOnce();
     expect(sessionStorage.getItem('copa-guru-oauth-state')).toBe(state);
+  });
+
+  it('stays disabled while the popup is open and re-enables when it closes', () => {
+    render(<GoogleLoginButton clientId="client-id" />);
+    fireEvent.click(button());
+    expect(button().disabled).toBe(true);
+    fireEvent.click(button());
+    expect(google.popup).toHaveBeenCalledOnce();
+
+    act(() => google.options.popup.onNonOAuthError?.({ type: 'popup_closed' }));
+    expect(button().disabled).toBe(false);
+  });
+
+  it('re-enables the button when Google returns an error', () => {
+    render(<GoogleLoginButton clientId="client-id" />);
+    fireEvent.click(button());
+    act(() => google.options.popup.onError?.({ error: 'access_denied' }));
+    expect(button().disabled).toBe(false);
   });
 
   it('ignores a popup closed by the user', () => {

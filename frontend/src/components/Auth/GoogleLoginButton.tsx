@@ -114,6 +114,9 @@ function ConnectedButton({
         aria-busy={pending}
         onClick={() => {
           setError(null);
+          // Busy until Google answers (code, error or popup closed), so
+          // repeated clicks do not open several popups.
+          setPending(true);
           popupLogin();
         }}
       >
