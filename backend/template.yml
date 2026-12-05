@@ -60,6 +60,11 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
+  CalculateScoresFunctionName:
+    Type: String
+    Description: Name of the calculate_scores worker Lambda invoked by sync_results when a match finishes.
+    Default: "copa-guru-calculate-scores"
+    AllowedPattern: "^[a-zA-Z0-9-_]+$"
 
 Resources:
   CopaGuruApi:
@@ -240,6 +245,31 @@ Resources:
             RestApiId: !Ref CopaGuruApi
             Auth:
               Authorizer: NONE
+
+  SyncResultsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-worker-sync-results
+      Handler: bootstrap
+      CodeUri: lambdas/workers/sync_results
+      Timeout: 30
+      Environment:
+        Variables:
+          MONGODB_DSN: !Ref MongoDBDSN
+          MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
+          FOOTBALL_DATA_API_KEY: !Ref FootballDataAPIKey
+          CALCULATE_SCORES_FUNCTION: !Ref CalculateScoresFunctionName
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref CalculateScoresFunctionName
+      Events:
+        Schedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Description: Sync live and finished match results from football-data.org
 
 Outputs:
   ApiUrl:
