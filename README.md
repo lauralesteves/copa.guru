@@ -59,7 +59,7 @@ Plataforma interativa de palpites para a Copa do Mundo FIFA 2026. Faça previsõ
 
 | Camada         | Tecnologia                                       |
 |----------------|--------------------------------------------------|
-| Linguagem      | Go 1.24                                          |
+| Linguagem      | Go 1.25                                          |
 | Runtime        | AWS Lambda (`provided.al2`)                      |
 | API            | AWS API Gateway (HttpApi)                        |
 | IaC            | AWS SAM                                          |
@@ -94,7 +94,7 @@ Documentação detalhada de cada projeto (estrutura, comandos e configuração):
 
 #### Backend
 
-- [Go](https://go.dev/) >= 1.24
+- [Go](https://go.dev/) >= 1.25
 - [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html)
 - [Docker](https://www.docker.com/) (para MongoDB local e `sam local`)
 

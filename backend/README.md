@@ -41,20 +41,20 @@ Variáveis lidas pelo código que não estão no `.env.example` (adicione ao `.e
 
 Nunca versione o `.env` nem coloque credenciais reais em exemplos.
 
-O `docker-compose.yml` expõe o MongoDB na porta `27018` do host (`27017` dentro do container). Se for usar o container local, ajuste `MONGODB_DSN` para `mongodb://localhost:27018`.
+O padrão do projeto é um MongoDB nativo em `localhost:27017` (valor usado no `.env.example`, no `samconfig.toml` e nos testes). Como alternativa, o `docker-compose.yml` sobe um MongoDB em container publicado na porta `27018` do host (`27017` dentro do container), de propósito, para não conflitar com um `mongod` nativo. Se for usar o container, ajuste `MONGODB_DSN` para `mongodb://localhost:27018`.
 
 ### Variáveis no `sam local`
 
-Ao rodar com `sam local`, as Lambdas **não** leem o `.env`. Elas recebem as variáveis pelos parâmetros do `template.yml` (`MongoDBDSN`, `MongoDBDatabaseName`, `JWTSecret`, `GoogleClientID`, `GoogleClientSecret`, `FootballDataAPIKey`). O `samconfig.toml`, na seção `[default.local_start_api]`, sobrescreve apenas `MongoDBDSN` (`mongodb://localhost:27017`) e `MongoDBDatabaseName` (`copa-guru`); os demais usam os valores padrão do próprio `template.yml`.
+Ao rodar com `sam local`, as Lambdas **não** leem o `.env`. Elas recebem as variáveis pelos parâmetros do `template.yml` (`MongoDBDSN`, `MongoDBDatabaseName`, `JWTSecret`, `GoogleClientID`, `GoogleClientSecret`, `FootballDataAPIKey`). O `samconfig.toml`, na seção `[default.local_start_api]`, sobrescreve apenas `MongoDBDSN` (`mongodb://host.docker.internal:27017`) e `MongoDBDatabaseName` (`copa-guru`); os demais usam os valores padrão do próprio `template.yml`.
 
-Cada Lambda roda em um container Docker, onde `localhost` é o próprio container e não a sua máquina. Para que a API local alcance o MongoDB do Docker Compose (porta `27018` do host), passe o DSN apontando para o host:
+Cada Lambda roda em um container Docker, onde `localhost` é o próprio container e não a sua máquina. Por isso o `samconfig.toml` usa `host.docker.internal`, que aponta para o host. Com o MongoDB nativo em `27017`, `make run` funciona sem nenhum override.
+
+Se estiver usando o MongoDB do Docker Compose (porta `27018` do host), passe o DSN na linha de comando:
 
 ```bash
 make build
 sam local start-api --parameter-overrides MongoDBDSN=mongodb://host.docker.internal:27018
 ```
-
-Outra opção é editar `parameter_overrides` em `[default.local_start_api]` no `samconfig.toml` localmente, sem versionar a mudança. Com o valor atual do `samconfig.toml`, `make run` sobe a API, mas os endpoints que acessam o banco falham.
 
 ## Comandos
 
@@ -65,6 +65,8 @@ Execute a partir de `backend/`:
 | `make up` | Sobe o MongoDB 7 local com Docker Compose |
 | `make down` | Para o MongoDB local |
 | `make build` | Limpa `.aws-sam/` e executa `sam build` |
+| `make deploy` | Executa `sam build && sam deploy` com a config `default` do `samconfig.toml` (pede confirmação do changeset) |
+| `make deploy ENV=prod` | Mesmo fluxo, usando a config `prod` (`--config-env prod`) |
 | `make run` | Faz o build e sobe a API com `sam local start-api` (porta 3000) |
 | `make test` | Roda `go test -race -cover ./...` |
 | `make test-ci` | Roda os testes sem cache, com `-failfast` e `-parallel=4` |
@@ -82,12 +84,17 @@ A partir da raiz do repositório também existem atalhos com prefixo `backend-` 
 ### Fluxo local típico
 
 ```bash
-cp .env.example .env    # ajuste MONGODB_DSN para mongodb://localhost:27018
-make up
+cp .env.example .env    # MongoDB nativo em localhost:27017
 make db:init
 make db:indexes
 make seed
 make local-user CREDS=usuario@example.com:senha-local
+make run
+```
+
+Com o MongoDB do Docker Compose, ajuste `MONGODB_DSN` para `mongodb://localhost:27018` no `.env`, rode `make up` antes de `make db:init` e troque `make run` por:
+
+```bash
 make build
 sam local start-api --parameter-overrides MongoDBDSN=mongodb://host.docker.internal:27018
 ```
@@ -146,13 +153,19 @@ A fonte de verdade é o `template.yml`. Exemplos de requisição estão na cole�
 
 Os testes ficam ao lado do código (`*_test.go`). Os mocks (`*_mock.go`) são gerados pelo mockgen a partir das diretivas `//go:generate` no topo de cada arquivo de interface. Depois de alterar uma interface, rode `make mocks`.
 
+Os testes de integração dos repositórios (`internal/repositories`) usam um MongoDB real e são pulados quando ele não está acessível (é o caso do CI). A conexão pode ser ajustada por variáveis de ambiente:
+
+| Variável | Descrição |
+|-|-|
+| `MONGODB_TEST_DSN` | String de conexão usada nos testes (padrão `mongodb://localhost:27017`) |
+| `MONGODB_TEST_DATABASE_NAME` | Banco usado nos testes, apagado ao fim de cada teste (padrão `copa_guru_test`) |
+
+Ao rodar testes em paralelo (por exemplo, em vários worktrees), use um banco diferente em cada execução:
+
+```bash
+MONGODB_TEST_DATABASE_NAME=copa_guru_test_meu_branch go test -race ./...
+```
+
 ## Deploy
 
-O deploy é feito pelo GitHub Actions (`.github/workflows/backend-deploy.yml`): merges na `main` executam `sam build && sam deploy`. Pull requests que alteram `backend/` disparam o workflow `backend-build.yml`, que roda `go build` e os testes.
-
-## Inconsistências conhecidas
-
-- O `docker-compose.yml` publica o MongoDB na porta `27018` do host, mas `.env.example` e `samconfig.toml` usam `27017`.
-- O `samconfig.toml` aponta o `sam local` para `mongodb://localhost:27017`, que dentro do container da Lambda não alcança o MongoDB do host. Use o override descrito em [Variáveis no `sam local`](#variáveis-no-sam-local).
-- O `docker-compose.yml` monta `./scripts/init-mongo.js`, arquivo que não existe. Use `make db:init` e `make db:indexes`.
-- `make backend-deploy` (raiz) chama um target `deploy` que não existe no `backend/Makefile`. O deploy é feito pelo GitHub Actions.
+O deploy é feito pelo GitHub Actions (`.github/workflows/backend-deploy.yml`): merges na `main` executam `sam build && sam deploy`. Para um deploy manual, use `make deploy` (ou `make deploy ENV=prod`) a partir de `backend/`, ou `make backend-deploy` a partir da raiz. Pull requests que alteram `backend/` disparam o workflow `backend-build.yml`, que roda `go build` e os testes.

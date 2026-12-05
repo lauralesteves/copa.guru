@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"os"
 	"testing"
 	"time"
 
@@ -12,11 +13,30 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-const testDBName = "copa_guru_test"
+const (
+	defaultTestDSN    = "mongodb://localhost:27017"
+	defaultTestDBName = "copa_guru_test"
+)
+
+// testEnv returns the value of the env var key, or fallback when it is unset or empty.
+func testEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+// testDSN and testDBName can be overridden via MONGODB_TEST_DSN and
+// MONGODB_TEST_DATABASE_NAME so parallel runs (e.g. from several worktrees)
+// don't share and drop the same database.
+var (
+	testDSN    = testEnv("MONGODB_TEST_DSN", defaultTestDSN)
+	testDBName = testEnv("MONGODB_TEST_DATABASE_NAME", defaultTestDBName)
+)
 
 func setupTestDB(t *testing.T) (*config.MongoContext, func()) {
 	t.Helper()
-	client, err := mongo.Connect(options.Client().ApplyURI("mongodb://localhost:27017"))
+	client, err := mongo.Connect(options.Client().ApplyURI(testDSN))
 	if err != nil {
 		t.Skipf("MongoDB not available: %v", err)
 	}
