@@ -85,15 +85,18 @@ export function LeaderboardPage() {
   }, [currentUserId]);
 
   const updateParams = useCallback(
-    (changes: Record<string, string | null>) => {
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [key, value] of Object.entries(changes)) {
-          if (value === null) next.delete(key);
-          else next.set(key, value);
-        }
-        return next;
-      });
+    (changes: Record<string, string | null>, replace = false) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [key, value] of Object.entries(changes)) {
+            if (value === null) next.delete(key);
+            else next.set(key, value);
+          }
+          return next;
+        },
+        { replace },
+      );
     },
     [setSearchParams],
   );
@@ -111,6 +114,14 @@ export function LeaderboardPage() {
   const entries = list.status === 'ready' ? list.data.entries : [];
   const total = list.status === 'ready' ? list.data.total : 0;
   const totalPages = Math.max(1, Math.ceil(total / LEADERBOARD_PAGE_SIZE));
+  // ?page beyond the last page (e.g. an old link): jump to the last page.
+  const pageOutOfRange = total > 0 && page > totalPages;
+
+  useEffect(() => {
+    if (pageOutOfRange) {
+      updateParams({ page: totalPages > 1 ? String(totalPages) : null }, true);
+    }
+  }, [pageOutOfRange, totalPages, updateParams]);
   const currentUserOnPage =
     !!currentUserId && entries.some((e) => e.userId === currentUserId);
   const profileEntry =
@@ -145,7 +156,7 @@ export function LeaderboardPage() {
             />
           )}
 
-        {list.status === 'loading' && <LoadingRows />}
+        {(list.status === 'loading' || pageOutOfRange) && <LoadingRows />}
 
         {list.status === 'error' && (
           <div
@@ -163,7 +174,7 @@ export function LeaderboardPage() {
           </div>
         )}
 
-        {list.status === 'ready' && entries.length === 0 && (
+        {list.status === 'ready' && entries.length === 0 && !pageOutOfRange && (
           <p className="rounded-2xl border border-white/10 bg-copa-purple p-10 text-center text-white/60">
             {t.leaderboard.empty}
           </p>
@@ -196,7 +207,7 @@ export function LeaderboardPage() {
           </>
         )}
 
-        {list.status === 'ready' && totalPages > 1 && (
+        {list.status === 'ready' && totalPages > 1 && !pageOutOfRange && (
           <nav
             aria-label="pagination"
             className="mt-8 flex items-center justify-center gap-4"

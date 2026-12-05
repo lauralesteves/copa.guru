@@ -213,6 +213,28 @@ describe('LeaderboardPage', () => {
     ).toBe(true);
   });
 
+  it('replaces an out-of-range page with the last page', async () => {
+    listMock.mockImplementation(({ offset = 0 } = {}) =>
+      Promise.resolve({
+        entries: offset >= 45 ? [] : [entry(offset + 1)],
+        total: 45,
+      }),
+    );
+    renderPage({ url: '/palpites/leaderboard?page=9' });
+
+    await waitFor(() => expect(lastSearch).toBe('?page=3'));
+    expect(await screen.findByText('Página 3 de 3')).toBeTruthy();
+    expect(listMock).toHaveBeenLastCalledWith(
+      { limit: LEADERBOARD_PAGE_SIZE, offset: 2 * LEADERBOARD_PAGE_SIZE },
+      expect.any(AbortSignal),
+    );
+    expect(
+      screen.queryByText(
+        'Ninguém pontuou ainda. Volte depois dos primeiros jogos!',
+      ),
+    ).toBeNull();
+  });
+
   it('shows an error state and retries', async () => {
     listMock.mockRejectedValueOnce(new ApiError(500, 'boom', undefined));
     renderPage();
