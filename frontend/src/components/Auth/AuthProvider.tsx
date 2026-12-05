@@ -73,7 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      if (getAccessToken()) await authApi.logout();
+      // Goes through refresh-and-retry, so an expired access token still
+      // revokes the refresh token on the backend.
+      if (getAccessToken() || getRefreshToken()) await authApi.logout();
     } catch {
       // The local session is cleared anyway.
     } finally {
