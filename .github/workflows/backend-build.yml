@@ -1,27 +1,129 @@
 name: Backend Build
 
+# No `paths` filter on purpose: "Backend Test" is meant to be a required check,
+# so it must report on every PR. The job decides below whether backend code
+# changed and skips the heavy steps (still succeeding) when it didn't.
 on:
   pull_request:
-    branches: ['*']
-    paths: ['backend/**']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      full-run:
+        description: Always run the full test suite, regardless of changed paths
+        type: boolean
+        default: true
+
+concurrency:
+  group: backend-build-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 defaults:
   run:
     working-directory: backend
 
 jobs:
-  build:
+  test:
+    name: Backend Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      MONGODB_TEST_DSN: mongodb://localhost:27017
+      MONGODB_TEST_DATABASE_NAME: copa_guru_test
+      MONGODB_TEST_REQUIRED: '1'
+
     steps:
       - uses: actions/checkout@v4
+        with:
+          # On pull_request HEAD is the merge commit; HEAD^1 is the base tip.
+          fetch-depth: 2
+
+      - name: Detect backend changes
+        id: changes
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          FULL_RUN: ${{ inputs.full-run }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ] || [ "$FULL_RUN" = "true" ]; then
+            backend=true
+          elif git diff --name-only HEAD^1 HEAD | grep -qE '^(backend/|\.github/workflows/backend-build\.yml$)'; then
+            backend=true
+          else
+            backend=false
+          fi
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          if [ "$backend" = "false" ]; then
+            echo "No backend changes in this PR, skipping backend checks." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/setup-go@v5
+        if: steps.changes.outputs.backend == 'true'
         with:
           go-version: '1.25'
+          cache-dependency-path: backend/go.sum
+
+      - name: Verify modules
+        if: steps.changes.outputs.backend == 'true'
+        run: go mod verify
+
+      - name: Check formatting
+        if: steps.changes.outputs.backend == 'true'
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::Files not formatted with gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        if: steps.changes.outputs.backend == 'true'
+        run: go vet ./...
 
       - name: Build
+        if: steps.changes.outputs.backend == 'true'
         run: go build ./...
 
       - name: Test
-        run: go test -race -cover ./... || echo "no test packages found"
+        if: steps.changes.outputs.backend == 'true'
+        run: make test-ci
+
+      - name: Coverage summary
+        if: always() && hashFiles('backend/coverage.out') != ''
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {print $3}')
+          {
+            echo "## Backend coverage"
+            echo
+            echo "**Total:** ${total}"
+            echo
+            echo "<details><summary>Per function</summary>"
+            echo
+            echo '```'
+            go tool cover -func=coverage.out
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always() && hashFiles('backend/coverage.out') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/coverage.out
+          retention-days: 14
