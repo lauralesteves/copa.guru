@@ -48,7 +48,7 @@ jobs:
       MONGODB_TEST_REQUIRED: '1'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # On pull_request HEAD is the merge commit; HEAD^1 is the base tip.
           fetch-depth: 2
@@ -72,7 +72,7 @@ jobs:
             echo "No backend changes in this PR, skipping backend checks." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         if: steps.changes.outputs.backend == 'true'
         with:
           go-version: '1.25'
@@ -123,7 +123,7 @@ jobs:
 
       - name: Upload coverage report
         if: always() && hashFiles('backend/coverage.out') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-coverage
           path: backend/coverage.out
