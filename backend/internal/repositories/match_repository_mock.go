@@ -103,6 +103,21 @@ func (mr *MockMatchRepositoryMockRecorder) FindByMatchNumber(matchNumber any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindByMatchNumber", reflect.TypeOf((*MockMatchRepository)(nil).FindByMatchNumber), matchNumber)
 }
 
+// FindByMatchNumbers mocks base method.
+func (m *MockMatchRepository) FindByMatchNumbers(numbers []int) ([]*models.Match, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindByMatchNumbers", numbers)
+	ret0, _ := ret[0].([]*models.Match)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindByMatchNumbers indicates an expected call of FindByMatchNumbers.
+func (mr *MockMatchRepositoryMockRecorder) FindByMatchNumbers(numbers any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindByMatchNumbers", reflect.TypeOf((*MockMatchRepository)(nil).FindByMatchNumbers), numbers)
+}
+
 // FindByStatus mocks base method.
 func (m *MockMatchRepository) FindByStatus(statuses []models.MatchStatus) ([]*models.Match, error) {
 	m.ctrl.T.Helper()

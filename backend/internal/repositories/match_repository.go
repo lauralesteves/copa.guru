@@ -21,6 +21,7 @@ type MatchRepository interface {
 	Get(id bson.ObjectID) (*models.Match, error)
 	FindAll(filters models.MatchFilters) ([]*models.Match, error)
 	FindByMatchNumber(matchNumber int) (*models.Match, error)
+	FindByMatchNumbers(numbers []int) ([]*models.Match, error)
 	FindByExternalID(externalID string) (*models.Match, error)
 	FindScheduledBefore(date time.Time) ([]*models.Match, error)
 	FindByStatus(statuses []models.MatchStatus) ([]*models.Match, error)
@@ -222,4 +223,12 @@ func (r *matchRepository) BulkUpsert(matches []*models.Match) (int, int, error) 
 		return 0, 0, err
 	}
 	return int(result.UpsertedCount), int(result.MatchedCount), nil
+}
+
+// FindByMatchNumbers returns existing matches ordered by number.
+func (r *matchRepository) FindByMatchNumbers(numbers []int) ([]*models.Match, error) {
+	if len(numbers) == 0 {
+		return []*models.Match{}, nil
+	}
+	return r.find(bson.M{"matchNumber": bson.M{"$in": numbers}}, byMatchNumber)
 }

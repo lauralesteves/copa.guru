@@ -167,7 +167,7 @@ func (r *predictionRepository) ListByUserId(userID bson.ObjectID, filters models
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	cursor, err := r.collection.Aggregate(ctx, listByUserPipeline(userID, filters))
+	cursor, err := r.collection.Aggregate(ctx, listByUserPipeline(userID, filters, false))
 	if err != nil {
 		return nil, err
 	}
@@ -179,35 +179,6 @@ func (r *predictionRepository) ListByUserId(userID bson.ObjectID, filters models
 	}
 
 	return predictions, nil
-}
-
-func listByUserPipeline(userID bson.ObjectID, filters models.PredictionFilters) mongo.Pipeline {
-	pipeline := mongo.Pipeline{
-		{{Key: "$match", Value: bson.M{"userId": userID}}},
-	}
-
-	if !filters.IsEmpty() {
-		matchFilter := bson.M{}
-		if filters.Stage != "" {
-			matchFilter["match.stage"] = filters.Stage
-		}
-		if filters.Group != "" {
-			matchFilter["match.group"] = filters.Group
-		}
-
-		pipeline = append(pipeline,
-			bson.D{{Key: "$lookup", Value: bson.M{
-				"from":         config.MatchCollection,
-				"localField":   "matchId",
-				"foreignField": "_id",
-				"as":           "match",
-			}}},
-			bson.D{{Key: "$match", Value: matchFilter}},
-			bson.D{{Key: "$project", Value: bson.M{"match": 0}}},
-		)
-	}
-
-	return append(pipeline, bson.D{{Key: "$sort", Value: bson.D{{Key: "matchNumber", Value: 1}}}})
 }
 
 func listByMatchWithUserPipeline(matchID bson.ObjectID) mongo.Pipeline {
@@ -247,7 +218,7 @@ func listByMatchWithUserPipeline(matchID bson.ObjectID) mongo.Pipeline {
 }
 
 func (r *predictionRepository) ListByMatchWithUser(matchID bson.ObjectID) ([]*models.PredictionWithUser, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	pipeline := listByMatchWithUserPipeline(matchID)
@@ -268,54 +239,35 @@ func (r *predictionRepository) ListByMatchWithUser(matchID bson.ObjectID) ([]*mo
 
 }
 
-// Get users with and match
-func listByUserWithMatchPipeline(userID bson.ObjectID, filters models.PredictionFilters) mongo.Pipeline {
-	pipeline := mongo.Pipeline{
-		bson.D{{Key: "$match", Value: bson.M{
-			"userId": userID,
-		}}},
-		bson.D{{Key: "$lookup", Value: bson.M{
-			"from":         config.MatchCollection,
-			"localField":   "matchId",
-			"foreignField": "_id",
-			"as":           "match",
-		}}},
-		bson.D{{Key: "$unwind", Value: bson.M{
-			"path":                       "$match",
-			"preserveNullAndEmptyArrays": true,
-		}}},
+// listByUserPipeline joins matches only when needed for filtering or display.
+func listByUserPipeline(userID bson.ObjectID, filters models.PredictionFilters, includeMatch bool) mongo.Pipeline {
+	pipeline := mongo.Pipeline{{{Key: "$match", Value: bson.M{"userId": userID}}}}
+	if includeMatch || !filters.IsEmpty() {
+		pipeline = append(pipeline, bson.D{{Key: "$lookup", Value: bson.M{"from": config.MatchCollection, "localField": "matchId", "foreignField": "_id", "as": "match"}}})
+		if !filters.IsEmpty() {
+			f := bson.M{}
+			if filters.Stage != "" {
+				f["match.stage"] = filters.Stage
+			}
+			if filters.Group != "" {
+				f["match.group"] = filters.Group
+			}
+			pipeline = append(pipeline, bson.D{{Key: "$match", Value: f}})
+		}
+		if includeMatch {
+			pipeline = append(pipeline, bson.D{{Key: "$unwind", Value: bson.M{"path": "$match", "preserveNullAndEmptyArrays": true}}})
+		} else {
+			pipeline = append(pipeline, bson.D{{Key: "$project", Value: bson.M{"match": 0}}})
+		}
 	}
-
-	matchFilter := bson.M{}
-
-	if filters.Stage != "" {
-		matchFilter["match.stage"] = filters.Stage
-	}
-
-	if filters.Group != "" {
-		matchFilter["match.group"] = filters.Group
-	}
-
-	if len(matchFilter) > 0 {
-		pipeline = append(pipeline, bson.D{
-			{Key: "$match", Value: matchFilter},
-		})
-	}
-
-	pipeline = append(pipeline, bson.D{
-		{Key: "$sort", Value: bson.D{
-			{Key: "matchNumber", Value: 1},
-		}},
-	})
-
-	return pipeline
+	return append(pipeline, bson.D{{Key: "$sort", Value: bson.D{{Key: "matchNumber", Value: 1}}}})
 }
 
 func (r *predictionRepository) ListByUserWithMatch(userID bson.ObjectID, filters models.PredictionFilters) ([]*models.PredictionWithMatch, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	pipeline := listByUserWithMatchPipeline(userID, filters)
+	pipeline := listByUserPipeline(userID, filters, true)
 
 	cursor, err := r.collection.Aggregate(ctx, pipeline)
 	if err != nil {

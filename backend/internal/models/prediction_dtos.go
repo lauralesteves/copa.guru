@@ -61,21 +61,32 @@ type PredictionDistribution struct {
 	AwayWin int    `json:"awayWin" bson:"awayWin"`
 }
 
-// PredictionInput get the user input in prediction
+// PredictionInput distinguishes missing scores from zero.
 type PredictionInput struct {
-	MatchNumber int `json:"matchNumber"`
-	Goals1      int `json:"goals1"`
-	Goals2      int `json:"goals2"`
+	MatchNumber int  `json:"matchNumber"`
+	Goals1      *int `json:"goals1"`
+	Goals2      *int `json:"goals2"`
 }
 
-// RejectedPrediction get the reason of rejection
+type RejectionCode string
+
+const (
+	GoalsRequired    RejectionCode = "GOALS_REQUIRED"
+	InvalidScore     RejectionCode = "INVALID_SCORE"
+	MatchNotFound    RejectionCode = "MATCH_NOT_FOUND"
+	PredictionClosed RejectionCode = "PREDICTION_CLOSED"
+	DuplicatedMatch  RejectionCode = "DUPLICATED_MATCH"
+)
+
+// RejectedPrediction identifies an invalid item by its original index.
 type RejectedPrediction struct {
-	Index       int    `json:"index"`
-	MatchNumber int    `json:"matchNumber"`
-	Reason      string `json:"reason"`
+	Index       int           `json:"index"`
+	MatchNumber int           `json:"matchNumber"`
+	Code        RejectionCode `json:"code"`
+	Reason      string        `json:"reason"`
 }
 
-// BatchResult
+// BatchResult reports saved predictions and individual rejections.
 type BatchResult struct {
 	Saved    int                  `json:"saved"`
 	Rejected []RejectedPrediction `json:"rejected"`

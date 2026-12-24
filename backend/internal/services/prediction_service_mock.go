@@ -56,10 +56,10 @@ func (mr *MockPredictionServiceMockRecorder) BatchUpsert(userID, predictions any
 }
 
 // ListByMatch mocks base method.
-func (m *MockPredictionService) ListByMatch(matchNumber int) (*models.MatchPredictionsResponse, error) {
+func (m *MockPredictionService) ListByMatch(matchNumber int) (*models.MatchPredictions, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListByMatch", matchNumber)
-	ret0, _ := ret[0].(*models.MatchPredictionsResponse)
+	ret0, _ := ret[0].(*models.MatchPredictions)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -71,10 +71,10 @@ func (mr *MockPredictionServiceMockRecorder) ListByMatch(matchNumber any) *gomoc
 }
 
 // ListMyPredictions mocks base method.
-func (m *MockPredictionService) ListMyPredictions(userID, stage, group string) (*models.MyPredictionsResponse, error) {
+func (m *MockPredictionService) ListMyPredictions(userID, stage, group string) (*models.UserPredictions, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListMyPredictions", userID, stage, group)
-	ret0, _ := ret[0].(*models.MyPredictionsResponse)
+	ret0, _ := ret[0].(*models.UserPredictions)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

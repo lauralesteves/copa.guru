@@ -44,7 +44,7 @@ func TestPredictionBatchUpsert_Lock(t *testing.T) {
 			svc, matches, predictions := setupPredictionService(t)
 			userID := bson.NewObjectID()
 			match := &models.Match{ID: bson.NewObjectID(), MatchNumber: 7, Status: tc.status, Date: svc.now().Add(tc.delta)}
-			matches.EXPECT().FindByMatchNumber(7).Return(match, nil)
+			matches.EXPECT().FindByMatchNumbers([]int{7}).Return([]*models.Match{match}, nil)
 			if tc.accepted {
 				predictions.EXPECT().BulkUpsert(gomock.Any()).DoAndReturn(func(items []*models.Prediction) (int, error) {
 					if len(items) != 1 {
@@ -57,7 +57,7 @@ func TestPredictionBatchUpsert_Lock(t *testing.T) {
 					return 1, nil
 				})
 			}
-			got, err := svc.BatchUpsert(userID.Hex(), []models.PredictionInput{{MatchNumber: 7, Goals1: 2, Goals2: 1}})
+			got, err := svc.BatchUpsert(userID.Hex(), []models.PredictionInput{{MatchNumber: 7, Goals1: intPtr(2), Goals2: intPtr(1)}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -88,10 +88,10 @@ func TestPredictionBatchUpsert_Goals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			svc, matches, predictions := setupPredictionService(t)
 			if tc.valid {
-				matches.EXPECT().FindByMatchNumber(1).Return(&models.Match{ID: bson.NewObjectID(), MatchNumber: 1, Status: models.MatchStatusScheduled, Date: svc.now().Add(time.Hour)}, nil)
+				matches.EXPECT().FindByMatchNumbers([]int{1}).Return([]*models.Match{{ID: bson.NewObjectID(), MatchNumber: 1, Status: models.MatchStatusScheduled, Date: svc.now().Add(time.Hour)}}, nil)
 				predictions.EXPECT().BulkUpsert(gomock.Any()).Return(1, nil)
 			}
-			got, err := svc.BatchUpsert(bson.NewObjectID().Hex(), []models.PredictionInput{{MatchNumber: 1, Goals1: tc.a, Goals2: tc.b}})
+			got, err := svc.BatchUpsert(bson.NewObjectID().Hex(), []models.PredictionInput{{MatchNumber: 1, Goals1: &tc.a, Goals2: &tc.b}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -108,24 +108,23 @@ func TestPredictionBatchUpsert_Goals(t *testing.T) {
 func TestPredictionBatchUpsert_Partial(t *testing.T) {
 	svc, matches, predictions := setupPredictionService(t)
 	future := &models.Match{ID: bson.NewObjectID(), MatchNumber: 1, Status: models.MatchStatusScheduled, Date: svc.now().Add(time.Hour)}
-	matches.EXPECT().FindByMatchNumber(1).Return(future, nil)
-	matches.EXPECT().FindByMatchNumber(2).Return(&models.Match{Status: models.MatchStatusLive}, nil)
-	matches.EXPECT().FindByMatchNumber(3).Return(nil, nil)
+	matches.EXPECT().FindByMatchNumbers([]int{1, 2, 3}).Return([]*models.Match{{MatchNumber: 2, Status: models.MatchStatusLive}, future}, nil)
 	predictions.EXPECT().BulkUpsert(gomock.Any()).DoAndReturn(func(items []*models.Prediction) (int, error) {
 		if len(items) != 1 || items[0].MatchID != future.ID {
 			t.Fatalf("unexpected accepted items: %+v", items)
 		}
 		return 1, nil
 	})
-	got, err := svc.BatchUpsert(bson.NewObjectID().Hex(), []models.PredictionInput{{MatchNumber: 1}, {MatchNumber: 2}, {MatchNumber: 3}, {MatchNumber: 4, Goals1: 100}})
+	got, err := svc.BatchUpsert(bson.NewObjectID().Hex(), []models.PredictionInput{{MatchNumber: 1, Goals1: intPtr(0), Goals2: intPtr(0)}, {MatchNumber: 2, Goals1: intPtr(0), Goals2: intPtr(0)}, {MatchNumber: 3, Goals1: intPtr(0), Goals2: intPtr(0)}, {MatchNumber: 4, Goals1: intPtr(100), Goals2: intPtr(0)}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Saved != 1 || len(got.Rejected) != 3 {
 		t.Fatalf("result: %+v", got)
 	}
+	codes := []models.RejectionCode{models.PredictionClosed, models.MatchNotFound, models.InvalidScore}
 	for i, r := range got.Rejected {
-		if r.Index != i+1 || r.MatchNumber != i+2 || r.Reason == "" {
+		if r.Index != i+1 || r.MatchNumber != i+2 || r.Code != codes[i] || r.Reason == "" {
 			t.Errorf("rejection: %+v", r)
 		}
 	}
@@ -156,12 +155,12 @@ func TestPredictionBatchUpsert_ErrorsAndEmpty(t *testing.T) {
 			svc, matches, predictions := setupPredictionService(t)
 			cause := errors.New("database unavailable")
 			if writeFailure {
-				matches.EXPECT().FindByMatchNumber(1).Return(&models.Match{ID: bson.NewObjectID(), Status: models.MatchStatusScheduled, Date: svc.now().Add(time.Hour)}, nil)
+				matches.EXPECT().FindByMatchNumbers([]int{1}).Return([]*models.Match{{ID: bson.NewObjectID(), MatchNumber: 1, Status: models.MatchStatusScheduled, Date: svc.now().Add(time.Hour)}}, nil)
 				predictions.EXPECT().BulkUpsert(gomock.Any()).Return(0, cause)
 			} else {
-				matches.EXPECT().FindByMatchNumber(1).Return(nil, cause)
+				matches.EXPECT().FindByMatchNumbers([]int{1}).Return(nil, cause)
 			}
-			got, err := svc.BatchUpsert(bson.NewObjectID().Hex(), []models.PredictionInput{{MatchNumber: 1}})
+			got, err := svc.BatchUpsert(bson.NewObjectID().Hex(), []models.PredictionInput{{MatchNumber: 1, Goals1: intPtr(0), Goals2: intPtr(0)}})
 			assertServiceError(t, err, svcerr.ErrInternal)
 			if got != nil || !errors.Is(err, cause) {
 				t.Fatalf("result=%+v err=%v", got, err)
@@ -192,7 +191,7 @@ func TestPredictionListMyPredictions_SummaryAndVisibility(t *testing.T) {
 	if got.Summary != want || len(got.Predictions) != 6 {
 		t.Fatalf("result: %+v", got)
 	}
-	first := got.Predictions[0]
+	first := got.Predictions[0].ToDTO()
 	if first.ID != records[0].ID.Hex() || first.Goals1 != 2 || first.Match == nil || first.Match.Team1 != "BRA" || first.Match.Goals1 == nil || *first.Match.Goals1 != 2 {
 		t.Fatalf("first DTO: %+v", first)
 	}
@@ -202,10 +201,10 @@ func TestPredictionListMyPredictions_SummaryAndVisibility(t *testing.T) {
 	if got.Predictions[3].Points != nil {
 		t.Fatal("pending scoring must remain nil")
 	}
-	if got.Predictions[4].Points != nil || got.Predictions[4].Match.Goals1 != nil || got.Predictions[4].Match.Goals2 != nil {
+	if got.Predictions[4].ToDTO().Points != nil || got.Predictions[4].ToDTO().Match.Goals1 != nil || got.Predictions[4].ToDTO().Match.Goals2 != nil {
 		t.Fatal("unfinished match exposed result or points")
 	}
-	if got.Predictions[5].Match != nil || got.Predictions[5].Points != nil {
+	if got.Predictions[5].ToDTO().Match != nil || got.Predictions[5].ToDTO().Points != nil {
 		t.Fatal("missing match should remain visible without result")
 	}
 	if records[4].Points == nil || live.Goals1 == nil {
@@ -227,7 +226,7 @@ func TestPredictionListMyPredictions_ErrorsAndEmpty(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Predictions == nil || len(got.Predictions) != 0 || got.Summary != (models.PredictionSummary{}) {
+		if len(got.Predictions) != 0 || got.Summary != (models.PredictionSummary{}) {
 			t.Fatalf("result: %+v", got)
 		}
 	})
@@ -278,12 +277,12 @@ func TestPredictionListByMatch_Finished(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(got.Match, match.ToDTO()) || got.Predictions == nil || len(got.Predictions) != len(records) {
+			if !reflect.DeepEqual(got.Match, match) || got.Predictions == nil || len(got.Predictions) != len(records) {
 				t.Fatalf("result: %+v", got)
 			}
 			if !empty {
 				item := got.Predictions[0]
-				if item.UserName != records[0].UserName || item.UserPicture != records[0].UserPicture || !reflect.DeepEqual(item.Prediction, records[0].Prediction.ToDTO(nil)) {
+				if item.UserName != records[0].UserName || item.UserPicture != records[0].UserPicture || !reflect.DeepEqual(item.Prediction, records[0].Prediction) {
 					t.Fatalf("item: %+v", item)
 				}
 			}
@@ -317,5 +316,40 @@ func TestPredictionListByMatch_Errors(t *testing.T) {
 				t.Fatal("original error lost")
 			}
 		})
+	}
+}
+
+func TestPredictionBatchUpsert_RequiredGoalsAndDuplicates(t *testing.T) {
+	svc, matches, repo := setupPredictionService(t)
+	matches.EXPECT().FindByMatchNumbers([]int{7}).Return([]*models.Match{{MatchNumber: 7, Status: models.MatchStatusScheduled, Date: svc.now().Add(time.Hour)}}, nil)
+	repo.EXPECT().BulkUpsert(gomock.Any()).DoAndReturn(func(items []*models.Prediction) (int, error) {
+		if len(items) != 1 || items[0].Goals1 != 0 {
+			t.Fatalf("unexpected predictions: %+v", items)
+		}
+		return 1, nil
+	})
+	got, err := svc.BatchUpsert(bson.NewObjectID().Hex(), []models.PredictionInput{
+		{MatchNumber: 7, Goals2: intPtr(0)},
+		{MatchNumber: 7, Goals1: intPtr(0), Goals2: intPtr(0)},
+		{MatchNumber: 7, Goals1: intPtr(2), Goals2: intPtr(1)},
+		{MatchNumber: 8, Goals1: intPtr(0)},
+	})
+	if err != nil || got.Saved != 1 || len(got.Rejected) != 3 {
+		t.Fatalf("result=%+v err=%v", got, err)
+	}
+	for i, code := range []models.RejectionCode{models.GoalsRequired, models.DuplicatedMatch, models.GoalsRequired} {
+		if got.Rejected[i].Code != code || got.Rejected[i].Index != []int{0, 2, 3}[i] {
+			t.Errorf("unexpected rejection: %+v", got.Rejected[i])
+		}
+	}
+}
+
+func TestPredictionBatchUpsert_Limit(t *testing.T) {
+	svc, _, _ := setupPredictionService(t)
+	id := bson.NewObjectID().Hex()
+	_, err := svc.BatchUpsert(id, make([]models.PredictionInput, 105))
+	assertServiceError(t, err, svcerr.ErrValidation)
+	if _, err := svc.BatchUpsert(id, make([]models.PredictionInput, 104)); err != nil {
+		t.Fatal(err)
 	}
 }

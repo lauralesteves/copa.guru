@@ -363,3 +363,16 @@ func TestMatchBulkUpsert_Empty(t *testing.T) {
 		t.Errorf("BulkUpsert(nil) = %d, %d, %v, want 0, 0, nil", inserted, updated, err)
 	}
 }
+
+func TestMatchFindByMatchNumbers(t *testing.T) {
+	repo, cleanup := setupMatchRepo(t)
+	defer cleanup()
+	for i := 1; i <= 3; i++ {
+		upsertMatches(t, repo, newMatch(i, "A", models.StageGroup, models.MatchStatusScheduled, kickoff))
+	}
+	got, err := repo.FindByMatchNumbers([]int{3, 4, 1, 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertNumbers(t, got, 1, 3)
+}

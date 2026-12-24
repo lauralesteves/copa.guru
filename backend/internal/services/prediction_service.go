@@ -12,8 +12,8 @@ import (
 
 type PredictionService interface {
 	BatchUpsert(userID string, predictions []models.PredictionInput) (*models.BatchResult, error)
-	ListMyPredictions(userID string, stage string, group string) (*models.MyPredictionsResponse, error)
-	ListByMatch(matchNumber int) (*models.MatchPredictionsResponse, error)
+	ListMyPredictions(userID string, stage string, group string) (*models.UserPredictions, error)
+	ListByMatch(matchNumber int) (*models.MatchPredictions, error)
 }
 
 type predictionService struct {
@@ -39,38 +39,62 @@ func (s *predictionService) BatchUpsert(userID string, predictions []models.Pred
 		return nil, svcerr.NewValidationError("invalid user ID")
 	}
 
-	accepted := make([]*models.Prediction, 0, len(predictions))
-	rejected := make([]models.RejectedPrediction, 0)
-
-	for idx, input := range predictions {
-		if input.Goals1 < 0 || input.Goals1 > 99 || input.Goals2 < 0 || input.Goals2 > 99 {
-			rejected = append(rejected, models.RejectedPrediction{
-				Index:       idx,
-				MatchNumber: input.MatchNumber,
-				Reason:      "score needs to be between 0 and 99",
-			})
+	if len(predictions) > 104 {
+		return nil, svcerr.NewValidationError("at most 104 predictions are allowed")
+	}
+	numbers := make([]int, 0, len(predictions))
+	seen := make(map[int]bool)
+	invalid := make(map[int]models.RejectedPrediction)
+	for i, input := range predictions {
+		var code models.RejectionCode
+		var reason string
+		switch {
+		case input.Goals1 == nil || input.Goals2 == nil:
+			code, reason = models.GoalsRequired, "goals are required"
+		case *input.Goals1 < 0 || *input.Goals1 > 99 || *input.Goals2 < 0 || *input.Goals2 > 99:
+			code, reason = models.InvalidScore, "score needs to be between 0 and 99"
+		case seen[input.MatchNumber]:
+			code, reason = models.DuplicatedMatch, "duplicate match number"
+		default:
+			seen[input.MatchNumber] = true
+			numbers = append(numbers, input.MatchNumber)
 			continue
 		}
-
-		match, err := s.matchRepo.FindByMatchNumber(input.MatchNumber)
+		invalid[i] = models.RejectedPrediction{Index: i, MatchNumber: input.MatchNumber, Code: code, Reason: reason}
+	}
+	byNumber := make(map[int]*models.Match, len(numbers))
+	if len(numbers) > 0 {
+		matches, err := s.matchRepo.FindByMatchNumbers(numbers)
 		if err != nil {
-			return nil, svcerr.NewInternalError("failed to find match by number", err)
+			return nil, svcerr.NewInternalError("failed to find matches", err)
 		}
-
+		for _, match := range matches {
+			byNumber[match.MatchNumber] = match
+		}
+	}
+	accepted := make([]*models.Prediction, 0, len(numbers))
+	rejected := make([]models.RejectedPrediction, 0)
+	now := s.now()
+	for idx, input := range predictions {
+		if rejection, ok := invalid[idx]; ok {
+			rejected = append(rejected, rejection)
+			continue
+		}
+		match := byNumber[input.MatchNumber]
 		if match == nil {
 			rejected = append(rejected, models.RejectedPrediction{
 				Index:       idx,
 				MatchNumber: input.MatchNumber,
-				Reason:      "match not found",
+				Code:        models.MatchNotFound, Reason: "match not found",
 			})
 			continue
 		}
 
-		if !canPredict(match, s.now()) {
+		if !canPredict(match, now) {
 			rejected = append(rejected, models.RejectedPrediction{
 				Index:       idx,
 				MatchNumber: input.MatchNumber,
-				Reason:      "prediction for this match already closed", // ou predictions are closed for this match
+				Code:        models.PredictionClosed, Reason: "predictions are closed for this match",
 			})
 			continue
 		}
@@ -79,8 +103,8 @@ func (s *predictionService) BatchUpsert(userID string, predictions []models.Pred
 			UserID:      id,
 			MatchID:     match.ID,
 			MatchNumber: match.MatchNumber,
-			Goals1:      input.Goals1,
-			Goals2:      input.Goals2,
+			Goals1:      *input.Goals1,
+			Goals2:      *input.Goals2,
 		})
 	}
 
@@ -103,13 +127,13 @@ func (s *predictionService) BatchUpsert(userID string, predictions []models.Pred
 
 }
 
-// canPredict check match status and if match still scheduled
+// canPredict reports whether a scheduled match has yet to start.
 func canPredict(match *models.Match, now time.Time) bool {
 	return match.Status == models.MatchStatusScheduled && match.Date.After(now)
 }
 
-// ListMyPredictions list your predictiosn based on match and userID
-func (s *predictionService) ListMyPredictions(userID, stage, group string) (*models.MyPredictionsResponse, error) {
+// ListMyPredictions returns the user's predictions and totals for finished matches.
+func (s *predictionService) ListMyPredictions(userID, stage, group string) (*models.UserPredictions, error) {
 	id, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
 		return nil, svcerr.NewValidationError("invalid user ID")
@@ -125,50 +149,24 @@ func (s *predictionService) ListMyPredictions(userID, stage, group string) (*mod
 		return nil, svcerr.NewInternalError("failed to list predictions", err)
 	}
 
-	response := &models.MyPredictionsResponse{
-		Predictions: make([]*models.PredictionDTO, 0, len(records)),
-		Summary: models.PredictionSummary{
-			Total: len(records),
-		},
-	}
-
+	summary := models.PredictionSummary{Total: len(records)}
 	for _, record := range records {
-		dto := record.Prediction.ToDTO(record.Match)
-
-		if record.Match == nil || record.Match.Status != models.MatchStatusFinished {
-			dto.Points = nil
-
-			if dto.Match != nil {
-				dto.Match.Goals1 = nil
-				dto.Match.Goals2 = nil
-			}
-
-			response.Predictions = append(response.Predictions, dto)
+		if record.Match == nil || record.Match.Status != models.MatchStatusFinished || record.Points == nil {
 			continue
 		}
-
-		if dto.Points != nil {
-			points := *dto.Points
-
-			response.Summary.TotalPoints += points
-
-			switch points {
-			case models.PointsExactScore:
-				response.Summary.ExactScores++
-			case models.PointsCorrectResult:
-				response.Summary.CorrectResults++
-			}
-
+		summary.TotalPoints += *record.Points
+		switch *record.Points {
+		case models.PointsExactScore:
+			summary.ExactScores++
+		case models.PointsCorrectResult:
+			summary.CorrectResults++
 		}
-
-		response.Predictions = append(response.Predictions, dto)
 	}
-
-	return response, nil
+	return &models.UserPredictions{Predictions: records, Summary: summary}, nil
 }
 
-// ListByMatch list match and get users by matchID
-func (s *predictionService) ListByMatch(matchNumber int) (*models.MatchPredictionsResponse, error) {
+// ListByMatch returns public predictions for a finished match.
+func (s *predictionService) ListByMatch(matchNumber int) (*models.MatchPredictions, error) {
 	match, err := s.matchRepo.FindByMatchNumber(matchNumber)
 	if err != nil {
 		return nil, svcerr.NewInternalError("failed to find match by number", err)
@@ -186,19 +184,5 @@ func (s *predictionService) ListByMatch(matchNumber int) (*models.MatchPredictio
 		return nil, svcerr.NewInternalError("failed to list users prediction in this match", err)
 	}
 
-	response := &models.MatchPredictionsResponse{
-		Match:       match.ToDTO(),
-		Predictions: make([]*models.MatchPredictionDTO, 0, len(records)),
-	}
-
-	for _, record := range records {
-		item := &models.MatchPredictionDTO{
-			UserName:    record.UserName,
-			UserPicture: record.UserPicture,
-			Prediction:  record.Prediction.ToDTO(nil),
-		}
-		response.Predictions = append(response.Predictions, item)
-	}
-
-	return response, nil
+	return &models.MatchPredictions{Match: match, Predictions: records}, nil
 }
