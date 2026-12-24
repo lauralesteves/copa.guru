@@ -202,58 +202,6 @@ func TestPredictionGetByUserAndMatch_NotFound(t *testing.T) {
 	}
 }
 
-func TestPredictionListByUserId_Filters(t *testing.T) {
-	mc, repo, cleanup := setupPredictionRepo(t)
-	defer cleanup()
-
-	groupA := &models.Match{ID: bson.NewObjectID(), MatchNumber: 1, Group: "A", Stage: "GROUP_STAGE"}
-	groupB := &models.Match{ID: bson.NewObjectID(), MatchNumber: 2, Group: "B", Stage: "GROUP_STAGE"}
-	final := &models.Match{ID: bson.NewObjectID(), MatchNumber: 3, Stage: "FINAL"}
-	if _, err := mc.Database.Collection(config.MatchCollection).InsertMany(context.Background(), []any{groupA, groupB, final}); err != nil {
-		t.Fatalf("insert matches: %v", err)
-	}
-
-	userID := bson.NewObjectID()
-	insertPredictions(t, mc,
-		&models.Prediction{UserID: userID, MatchID: final.ID, MatchNumber: 3},
-		&models.Prediction{UserID: userID, MatchID: groupA.ID, MatchNumber: 1},
-		&models.Prediction{UserID: userID, MatchID: groupB.ID, MatchNumber: 2},
-		&models.Prediction{UserID: bson.NewObjectID(), MatchID: groupA.ID, MatchNumber: 1},
-	)
-
-	tests := []struct {
-		name    string
-		filters models.PredictionFilters
-		want    []int
-	}{
-		{"no filters sorted by match number", models.PredictionFilters{}, []int{1, 2, 3}},
-		{"stage", models.PredictionFilters{Stage: "GROUP_STAGE"}, []int{1, 2}},
-		{"group", models.PredictionFilters{Group: "B"}, []int{2}},
-		{"stage and group", models.PredictionFilters{Stage: "FINAL", Group: "A"}, []int{}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := repo.ListByUserId(userID, tt.filters)
-			if err != nil {
-				t.Fatalf("ListByUserId() error: %v", err)
-			}
-			numbers := make([]int, len(got))
-			for i, p := range got {
-				numbers[i] = p.MatchNumber
-			}
-			if len(numbers) != len(tt.want) {
-				t.Fatalf("match numbers = %v, want %v", numbers, tt.want)
-			}
-			for i := range numbers {
-				if numbers[i] != tt.want[i] {
-					t.Fatalf("match numbers = %v, want %v", numbers, tt.want)
-				}
-			}
-		})
-	}
-}
-
 // --- Aggregations ---
 
 func TestPredictionGetDistribution(t *testing.T) {

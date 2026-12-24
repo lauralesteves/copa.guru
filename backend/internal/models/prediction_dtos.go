@@ -32,7 +32,7 @@ type MatchPredictionDTO struct {
 	UserPicture string         `json:"userPicture"`
 }
 
-// PredictionFilters narrows ListByUserId by fields of the predicted match.
+// PredictionFilters narrows ListByUserWithMatch by fields of the predicted match.
 // Empty fields are ignored.
 type PredictionFilters struct {
 	Stage string
