@@ -181,6 +181,31 @@ func TestPredictionBulkUpdatePoints(t *testing.T) {
 	}
 }
 
+// TestPredictionBulkUpdatePoints_Overwrites checks that points are set, not
+// incremented, so scoring the same match again (calculate_scores retries)
+// leaves the same values.
+func TestPredictionBulkUpdatePoints_Overwrites(t *testing.T) {
+	mc, repo, cleanup := setupPredictionRepo(t)
+	defer cleanup()
+
+	userID, matchID := bson.NewObjectID(), bson.NewObjectID()
+	p := &models.Prediction{UserID: userID, MatchID: matchID, Points: intPtr(5)}
+	insertPredictions(t, mc, p)
+
+	for run := 1; run <= 2; run++ {
+		if err := repo.BulkUpdatePoints([]models.PointsUpdate{{PredictionID: p.ID, Points: 10}}); err != nil {
+			t.Fatalf("run %d: BulkUpdatePoints() error: %v", run, err)
+		}
+		got, err := repo.GetByUserAndMatch(userID, matchID)
+		if err != nil {
+			t.Fatalf("run %d: GetByUserAndMatch() error: %v", run, err)
+		}
+		if got == nil || got.Points == nil || *got.Points != 10 {
+			t.Errorf("run %d: points = %v, want 10", run, got)
+		}
+	}
+}
+
 func TestPredictionBulkUpdatePoints_Empty(t *testing.T) {
 	_, repo, cleanup := setupPredictionRepo(t)
 	defer cleanup()

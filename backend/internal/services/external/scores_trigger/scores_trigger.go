@@ -6,13 +6,10 @@ package scores_trigger
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"log/slog"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
-	"github.com/aws/aws-sdk-go-v2/service/lambda/types"
+	"github.com/lauralesteves/copa-guru-backend/internal/services/external/lambda_invoke"
 )
 
 // ScoresTrigger asks for the points of a finished match to be calculated.
@@ -47,23 +44,7 @@ func NewLambdaTrigger(invoker LambdaInvoker, functionName string) ScoresTrigger 
 }
 
 func (t *lambdaTrigger) Trigger(ctx context.Context, matchID string) error {
-	payload, err := json.Marshal(Payload{MatchID: matchID})
-	if err != nil {
-		return err
-	}
-
-	out, err := t.invoker.Invoke(ctx, &lambda.InvokeInput{
-		FunctionName:   aws.String(t.functionName),
-		InvocationType: types.InvocationTypeEvent,
-		Payload:        payload,
-	})
-	if err != nil {
-		return fmt.Errorf("invoke %s: %w", t.functionName, err)
-	}
-	if out.FunctionError != nil {
-		return fmt.Errorf("invoke %s: %s", t.functionName, aws.ToString(out.FunctionError))
-	}
-	return nil
+	return lambda_invoke.InvokeAsync(ctx, t.invoker, t.functionName, Payload{MatchID: matchID})
 }
 
 type noopTrigger struct{}
