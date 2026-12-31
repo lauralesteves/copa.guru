@@ -4,7 +4,7 @@ Description: Copa Guru Backend
 
 Globals:
   Function:
-    Runtime: provided.al2
+    Runtime: provided.al2023
     Architectures:
       - x86_64
     MemorySize: 256
