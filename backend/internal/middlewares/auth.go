@@ -13,16 +13,22 @@ import (
 // action and so would not refresh an expired token.
 var ErrAuthorizerUnauthorized = errors.New("Unauthorized")
 
-// AuthorizeBearer accepts only bearer Token. Missing, invalid or expired
-// tokens yield ErrAuthorizerUnauthorized (HTTP 401).
+// AuthorizeBearer accepts only bearer Token and passes its userId on in the
+// authorizer context. Missing, invalid or expired tokens yield
+// ErrAuthorizerUnauthorized (HTTP 401).
 func AuthorizeBearer(ctx context.Context, request events.APIGatewayCustomAuthorizerRequestTypeRequest) (events.APIGatewayCustomAuthorizerResponse, error) {
 	hasBearerToken, bearerToken := getBearerToken(getAuthHeader(request))
 
-	if !hasBearerToken || !validateBearerToken(bearerToken) {
+	if !hasBearerToken {
 		return events.APIGatewayCustomAuthorizerResponse{}, ErrAuthorizerUnauthorized
 	}
 
-	return allowPolicy(request.MethodArn), nil
+	userID, ok := userIDFromToken(bearerToken)
+	if !ok {
+		return events.APIGatewayCustomAuthorizerResponse{}, ErrAuthorizerUnauthorized
+	}
+
+	return allowPolicy(userID, request.MethodArn), nil
 }
 
 // AuthorizeBasic accepts only Basic credentials matching ADMIN_USER and

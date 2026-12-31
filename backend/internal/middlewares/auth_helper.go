@@ -17,8 +17,12 @@ const (
 	adminPrincipal = "admin"
 )
 
-func allowPolicy(methodArn string) events.APIGatewayCustomAuthorizerResponse {
-	return allowPolicyFor("user", methodArn)
+// allowPolicy allows the request and hands userID to the Lambda behind the
+// route, which reads it from requestContext.authorizer (see GetId).
+func allowPolicy(userID, methodArn string) events.APIGatewayCustomAuthorizerResponse {
+	resp := allowPolicyFor("user", methodArn)
+	resp.Context = map[string]interface{}{"userId": userID}
+	return resp
 }
 
 func allowPolicyFor(principalID, methodArn string) events.APIGatewayCustomAuthorizerResponse {
@@ -70,10 +74,12 @@ func getBearerToken(auth string) (bool, string) {
 	return true, auth[len(bearerPrefix):]
 }
 
-func validateBearerToken(tokenString string) bool {
+// userIDFromToken validates the access token and returns its userId claim. A
+// token without that claim identifies nobody and is rejected.
+func userIDFromToken(tokenString string) (string, bool) {
 	secret := config.GetJWTSecret()
 	if secret == "" {
-		return false
+		return "", false
 	}
 
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
@@ -83,7 +89,16 @@ func validateBearerToken(tokenString string) bool {
 		return []byte(secret), nil
 	})
 
-	return err == nil && token.Valid
+	if err != nil || !token.Valid {
+		return "", false
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return "", false
+	}
+	userID, _ := claims["userId"].(string)
+	return userID, userID != ""
 }
 
 // getBasicCredentials decodes an "Authorization: Basic base64(user:password)"

@@ -69,6 +69,41 @@ func TestAuthorizeBearer_Valid(t *testing.T) {
 	}
 }
 
+// The controllers identify the user through GetId, so the context returned by
+// the authorizer must be what GetId reads.
+func TestAuthorizeBearer_PassesUserIdToTheController(t *testing.T) {
+	secret := "copa-guru-local-jwt-secret-key"
+	t.Setenv("AUTH_JWT_SECRET", secret)
+
+	req := authRequest(map[string]string{"Authorization": "Bearer " + validToken(secret)})
+	resp, err := AuthorizeBearer(context.Background(), req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	got := GetId(events.APIGatewayProxyRequest{
+		RequestContext: events.APIGatewayProxyRequestContext{Authorizer: resp.Context},
+	})
+	if got != "user-123" {
+		t.Errorf("GetId() = %q, want user-123", got)
+	}
+}
+
+func TestAuthorizeBearer_TokenWithoutUserId(t *testing.T) {
+	secret := "copa-guru-local-jwt-secret-key"
+	t.Setenv("AUTH_JWT_SECRET", secret)
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"exp": time.Now().Add(time.Hour).Unix(),
+	})
+	signed, err := token.SignedString([]byte(secret))
+	if err != nil {
+		t.Fatalf("sign token: %v", err)
+	}
+
+	assertBearerUnauthorized(t, authRequest(map[string]string{"Authorization": "Bearer " + signed}))
+}
+
 func TestAuthorizeBearer_NoHeader(t *testing.T) {
 	req := authRequest(map[string]string{})
 	assertBearerUnauthorized(t, req)
