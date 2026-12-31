@@ -115,6 +115,30 @@ describe('GoogleCallbackPage', () => {
     expect(sessionStorage.getItem('copa-guru-oauth-state')).toBeNull();
   });
 
+  it('goes back to the language in use before leaving', async () => {
+    const login = vi.fn().mockResolvedValue(user);
+    auth.value = { login };
+    sessionStorage.setItem('copa-guru-oauth-state', 'abc');
+    sessionStorage.setItem('copa-guru-oauth-locale', 'en');
+
+    render(
+      <MemoryRouter initialEntries={[`${route}?code=auth-code&state=abc`]}>
+        <Routes>
+          <Route path={route} element={<GoogleCallbackPage />} />
+          <Route path="/en/palpites" element={<p>english page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(translations.en.auth.callbackLoading)).toBeTruthy();
+
+    expect(await screen.findByText('english page')).toBeTruthy();
+    // The redirect URI registered on Google never changes.
+    expect(login).toHaveBeenCalledWith(
+      'auth-code',
+      `${window.location.origin}${route}`,
+    );
+  });
+
   it('rejects a response whose state does not match', () => {
     const login = vi.fn();
     auth.value = { login };

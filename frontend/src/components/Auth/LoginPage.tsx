@@ -4,17 +4,14 @@ import { LOGIN_REDIRECT_PATH } from '../../lib/googleAuth';
 import { GoogleLoginButton } from './GoogleLoginButton';
 
 interface LoginPageProps {
-  /** Route opened after a successful login. */
+  /** Route opened after a successful login; defaults to the predictions page. */
   redirectTo?: string;
   /** Why the login is being asked for, e.g. an expired session. */
   notice?: string;
 }
 
-export function LoginPage({
-  redirectTo = LOGIN_REDIRECT_PATH,
-  notice,
-}: LoginPageProps) {
-  const { t } = useLocale();
+export function LoginPage({ redirectTo, notice }: LoginPageProps) {
+  const { t, basePath } = useLocale();
   const navigate = useNavigate();
 
   return (
@@ -47,7 +44,11 @@ export function LoginPage({
         )}
 
         <GoogleLoginButton
-          onSuccess={() => navigate(redirectTo, { replace: true })}
+          onSuccess={() =>
+            navigate(redirectTo ?? `${basePath}${LOGIN_REDIRECT_PATH}`, {
+              replace: true,
+            })
+          }
         />
 
         <p className="text-white/50 text-xs leading-relaxed">

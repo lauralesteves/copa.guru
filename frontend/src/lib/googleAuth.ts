@@ -1,13 +1,16 @@
+import type { Locale } from '../i18n/translations';
+
 /** OAuth client ID of the Google Cloud project, from VITE_GOOGLE_CLIENT_ID. */
 export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
 
 /** Route that receives the authorization code of the redirect flow. */
 export const GOOGLE_CALLBACK_PATH = '/palpites/callback';
 
-/** Where the user lands after logging in. */
+/** Where the user lands after logging in, without the locale prefix. */
 export const LOGIN_REDIRECT_PATH = '/palpites';
 
 const STATE_KEY = 'copa-guru-oauth-state';
+const LOCALE_KEY = 'copa-guru-oauth-locale';
 
 /**
  * Redirect URI of the redirect flow (fallback when the popup cannot open).
@@ -47,4 +50,27 @@ export function consumeOAuthState(state: string | null): boolean {
     return false;
   }
   return Boolean(state) && state === saved;
+}
+
+/**
+ * Google always returns to the same redirect URI, which has no locale: the
+ * language in use is kept here while the user is away.
+ */
+export function saveOAuthLocale(locale: Locale): void {
+  try {
+    sessionStorage.setItem(LOCALE_KEY, locale);
+  } catch {
+    // Storage unavailable: the callback stays in the default language.
+  }
+}
+
+export function loadOAuthLocale(): Locale | null {
+  try {
+    const locale = sessionStorage.getItem(LOCALE_KEY);
+    return locale === 'pt' || locale === 'en' || locale === 'es'
+      ? locale
+      : null;
+  } catch {
+    return null;
+  }
 }

@@ -1,8 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
+import { useLocale } from './LocaleContext';
 import type { Translations } from './translations';
 
 export function useMetaTags(t: Translations) {
-  useEffect(() => {
+  // Layout effect: runs before usePageTitle of the page inside the layout,
+  // which would otherwise lose its title when the language changes.
+  useLayoutEffect(() => {
     document.documentElement.lang = t.lang;
     document.title = t.siteTitle;
 
@@ -19,4 +22,15 @@ export function useMetaTags(t: Translations) {
       if (el) el.setAttribute('content', content);
     }
   }, [t]);
+}
+
+/** Title of the current page; back to the site title when it unmounts. */
+export function usePageTitle(title: string) {
+  const { t } = useLocale();
+  useEffect(() => {
+    document.title = title;
+    return () => {
+      document.title = t.siteTitle;
+    };
+  }, [title, t]);
 }

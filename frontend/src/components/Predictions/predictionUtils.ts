@@ -1,6 +1,7 @@
 import type { Translations } from '../../i18n/translations';
 import type {
   MatchDTO,
+  MatchPredictionDTO,
   MatchStage,
   PredictionInputDTO,
   RejectionCode,
@@ -194,6 +195,24 @@ function collect(
     else sections.set(key, [match]);
   }
   return [...sections].map(([key, items]) => ({ key, matches: items }));
+}
+
+// Predictions of a match
+
+/** Match number of a /palpites/jogo/:id URL, or null when it is not one. */
+export function parseMatchNumber(raw: string | undefined): number | null {
+  return raw && /^0*[1-9]\d{0,5}$/.test(raw) ? Number(raw) : null;
+}
+
+/** Best predictions first, then by name. Unscored ones go last. */
+export function sortByPoints(
+  predictions: MatchPredictionDTO[],
+): MatchPredictionDTO[] {
+  return [...predictions].sort(
+    (a, b) =>
+      (b.prediction.points ?? -1) - (a.prediction.points ?? -1) ||
+      a.userName.localeCompare(b.userName),
+  );
 }
 
 // Texts

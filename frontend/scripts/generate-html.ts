@@ -15,13 +15,16 @@ interface Route {
   title?: (t: (typeof translations)[Locale]) => string;
 }
 
+const predictionsTitle: Route['title'] = (t) => t.myPredictions.pageTitle;
 const leaderboardTitle: Route['title'] = (t) => t.leaderboard.pageTitle;
 
+// /palpites/jogo/:id is not listed: CloudFront answers unknown paths with the
+// root index.html and the app takes over from there.
 const routes: Route[] = [
   { path: 'index.html', locale: 'pt' },
   { path: 'privacidade/index.html', locale: 'pt' },
   { path: 'termos/index.html', locale: 'pt' },
-  { path: 'palpites/index.html', locale: 'pt' },
+  { path: 'palpites/index.html', locale: 'pt', title: predictionsTitle },
   { path: 'palpites/callback/index.html', locale: 'pt' },
   {
     path: 'palpites/leaderboard/index.html',
@@ -29,12 +32,16 @@ const routes: Route[] = [
     title: leaderboardTitle,
   },
   { path: 'en/index.html', locale: 'en' },
+  { path: 'en/palpites/index.html', locale: 'en', title: predictionsTitle },
+  { path: 'en/palpites/callback/index.html', locale: 'en' },
   {
     path: 'en/palpites/leaderboard/index.html',
     locale: 'en',
     title: leaderboardTitle,
   },
   { path: 'es/index.html', locale: 'es' },
+  { path: 'es/palpites/index.html', locale: 'es', title: predictionsTitle },
+  { path: 'es/palpites/callback/index.html', locale: 'es' },
   {
     path: 'es/palpites/leaderboard/index.html',
     locale: 'es',

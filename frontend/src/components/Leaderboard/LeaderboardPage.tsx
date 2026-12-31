@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useLocale } from '../../i18n/LocaleContext';
+import { usePageTitle } from '../../i18n/useMetaTags';
 import { ApiError, leaderboardApi } from '../../lib/api';
 import type {
   LeaderboardEntryDTO,
@@ -42,9 +43,7 @@ export function LeaderboardPage() {
   const page = parsePage(searchParams.get('page'));
   const profileId = searchParams.get('u');
 
-  useEffect(() => {
-    document.title = t.leaderboard.pageTitle;
-  }, [t]);
+  usePageTitle(t.leaderboard.pageTitle);
 
   const [list, setList] = useState<ListState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);

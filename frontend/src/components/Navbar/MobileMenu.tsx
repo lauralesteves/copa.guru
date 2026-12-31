@@ -44,7 +44,7 @@ export function MobileMenu() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="md:hidden">
+    <div className="xl:hidden">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -56,7 +56,7 @@ export function MobileMenu() {
 
       <div
         className={`absolute top-full left-0 right-0 bg-copa-dark/95 backdrop-blur-md overflow-hidden transition-all duration-300 ease-in-out ${
-          isOpen ? 'max-h-[32rem] opacity-100' : 'max-h-0 opacity-0'
+          isOpen ? 'max-h-[32rem] opacity-100' : 'invisible max-h-0 opacity-0'
         }`}
       >
         <div className="px-6 py-5 flex flex-col gap-4">

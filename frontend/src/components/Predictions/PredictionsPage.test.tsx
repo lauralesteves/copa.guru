@@ -245,6 +245,13 @@ describe('cards', () => {
     expect((await card(3)).dataset.state).toBe('exact');
     expect((await card(3)).textContent).toContain('+10 pontos');
     expect((await card(4)).textContent).toContain(translations.pt.groups.tbd);
+    // Only a finished match has public predictions.
+    const links = screen.getAllByRole('link', {
+      name: /Ver palpites de todos/,
+    });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/palpites/jogo/3',
+    ]);
   });
 
   it('labels the inputs and accepts only 0 to 99', async () => {

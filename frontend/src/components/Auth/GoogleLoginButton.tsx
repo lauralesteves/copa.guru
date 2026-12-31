@@ -10,6 +10,7 @@ import {
   GOOGLE_CLIENT_ID,
   createOAuthState,
   googleRedirectUri,
+  saveOAuthLocale,
   saveOAuthState,
 } from '../../lib/googleAuth';
 import type { UserDTO } from '../../types/api';
@@ -60,7 +61,7 @@ function ButtonContent({ pending }: { pending: boolean }) {
 function ConnectedButton({
   onSuccess,
 }: Pick<GoogleLoginButtonProps, 'onSuccess'>) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { login } = useAuth();
   const { scriptLoadedSuccessfully } = useGoogleOAuth();
   const [pending, setPending] = useState(false);
@@ -100,6 +101,7 @@ function ConnectedButton({
       setPending(false);
       if (type === 'popup_failed_to_open') {
         saveOAuthState(state);
+        saveOAuthLocale(locale);
         redirectLogin();
       }
     },

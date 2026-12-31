@@ -105,6 +105,8 @@ export interface Translations {
     share: string;
     clearAll: string;
     confirmClear: string;
+    ctaTitle: string;
+    ctaButton: string;
   };
   shareCard: {
     title: string;
@@ -131,6 +133,7 @@ export interface Translations {
     hintPrefix: string;
     privacy: string;
     terms: string;
+    leaderboard: string;
     tagline: string;
   };
   legal: {
@@ -165,6 +168,7 @@ export interface Translations {
     bronze: string;
   };
   auth: {
+    signIn: string;
     signInWithGoogle: string;
     signingIn: string;
     loginTitle: string;
@@ -231,6 +235,20 @@ export interface Translations {
     sessionExpired: string;
     rejections: Record<RejectionCode, string>;
     rejectedUnknown: string;
+    viewEveryone: string;
+  };
+  matchPredictions: {
+    pageTitle: string;
+    title: string;
+    subtitle: string;
+    count: PluralForms;
+    listLabel: string;
+    empty: string;
+    notFinished: string;
+    notFound: string;
+    invalid: string;
+    error: string;
+    back: string;
   };
   scrollTop: string;
   alternates: AlternateSite[];
@@ -329,6 +347,8 @@ export const translations: Record<Locale, Translations> = {
       share: 'Compartilhar Palpites',
       clearAll: 'Limpar tudo',
       confirmClear: 'Confirmar reset?',
+      ctaTitle: 'Salve seus palpites e dispute o ranking!',
+      ctaButton: 'Palpitar agora',
     },
     shareCard: {
       title: 'Meus Palpites 2026',
@@ -355,6 +375,7 @@ export const translations: Record<Locale, Translations> = {
       hintMobile: 'clicar 5x rápido no logo do menu',
       privacy: 'Política de Privacidade',
       terms: 'Termos',
+      leaderboard: 'Ranking de palpites',
       tagline: 'Copa do Mundo 2026 - EUA, Canadá e México',
     },
     legal: {
@@ -390,6 +411,7 @@ export const translations: Record<Locale, Translations> = {
       bronze: 'Bronze',
     },
     auth: {
+      signIn: 'Entrar',
       signInWithGoogle: 'Entrar com Google',
       signingIn: 'Entrando...',
       loginTitle: 'Entre para palpitar',
@@ -481,6 +503,23 @@ export const translations: Record<Locale, Translations> = {
         DUPLICATED_MATCH: 'Este jogo foi enviado mais de uma vez.',
       },
       rejectedUnknown: 'Este palpite não foi aceito.',
+      viewEveryone: 'Ver palpites de todos',
+    },
+    matchPredictions: {
+      pageTitle: 'Palpites do jogo {number} | Copa.Guru',
+      title: 'PALPITES DO JOGO {number}',
+      subtitle: 'O que cada participante palpitou para este jogo.',
+      count: {
+        one: '{count} palpite',
+        other: '{count} palpites',
+      },
+      listLabel: 'Palpites dos participantes',
+      empty: 'Ninguém palpitou neste jogo.',
+      notFinished: 'Os palpites de todos aparecem aqui quando o jogo terminar.',
+      notFound: 'Jogo não encontrado.',
+      invalid: 'Número de jogo inválido.',
+      error: 'Não foi possível carregar os palpites deste jogo.',
+      back: '← Voltar para os palpites',
     },
     scrollTop: 'Voltar ao topo',
     alternates: [
@@ -582,6 +621,8 @@ export const translations: Record<Locale, Translations> = {
       share: 'Share Predictions',
       clearAll: 'Clear all',
       confirmClear: 'Confirm reset?',
+      ctaTitle: 'Save your predictions and climb the leaderboard!',
+      ctaButton: 'Predict now',
     },
     shareCard: {
       title: 'My Predictions 2026',
@@ -608,6 +649,7 @@ export const translations: Record<Locale, Translations> = {
       hintMobile: 'tapping the menu logo 5 times quickly',
       privacy: 'Privacy Policy',
       terms: 'Terms',
+      leaderboard: 'Predictions leaderboard',
       tagline: 'World Cup 2026 - USA, Canada & Mexico',
     },
     legal: {
@@ -643,6 +685,7 @@ export const translations: Record<Locale, Translations> = {
       bronze: 'Bronze',
     },
     auth: {
+      signIn: 'Sign in',
       signInWithGoogle: 'Sign in with Google',
       signingIn: 'Signing in...',
       loginTitle: 'Sign in to predict',
@@ -734,6 +777,24 @@ export const translations: Record<Locale, Translations> = {
         DUPLICATED_MATCH: 'This match was sent more than once.',
       },
       rejectedUnknown: 'This prediction was not accepted.',
+      viewEveryone: "See everyone's predictions",
+    },
+    matchPredictions: {
+      pageTitle: 'Match {number} predictions | Copa.Guru',
+      title: 'MATCH {number} PREDICTIONS',
+      subtitle: 'What each player predicted for this match.',
+      count: {
+        one: '{count} prediction',
+        other: '{count} predictions',
+      },
+      listLabel: 'Predictions by player',
+      empty: 'Nobody made a prediction for this match.',
+      notFinished:
+        "Everyone's predictions will show up here once the match is over.",
+      notFound: 'Match not found.',
+      invalid: 'Invalid match number.',
+      error: 'Could not load the predictions for this match.',
+      back: '← Back to predictions',
     },
     scrollTop: 'Back to top',
     alternates: [
@@ -836,6 +897,8 @@ export const translations: Record<Locale, Translations> = {
       share: 'Compartir Pronósticos',
       clearAll: 'Borrar todo',
       confirmClear: '¿Confirmar reset?',
+      ctaTitle: '¡Guarda tus pronósticos y compite en la clasificación!',
+      ctaButton: 'Pronosticar ahora',
     },
     shareCard: {
       title: 'Mis Pronósticos 2026',
@@ -862,6 +925,7 @@ export const translations: Record<Locale, Translations> = {
       hintMobile: 'tocar el logo del menú 5 veces rápido',
       privacy: 'Política de Privacidad',
       terms: 'Términos',
+      leaderboard: 'Clasificación de pronósticos',
       tagline: 'Copa del Mundo 2026 - EE.UU., Canadá y México',
     },
     legal: {
@@ -898,6 +962,7 @@ export const translations: Record<Locale, Translations> = {
       bronze: 'Bronce',
     },
     auth: {
+      signIn: 'Entrar',
       signInWithGoogle: 'Entrar con Google',
       signingIn: 'Entrando...',
       loginTitle: 'Entra para pronosticar',
@@ -991,6 +1056,24 @@ export const translations: Record<Locale, Translations> = {
         DUPLICATED_MATCH: 'Este partido se envió más de una vez.',
       },
       rejectedUnknown: 'Este pronóstico no fue aceptado.',
+      viewEveryone: 'Ver los pronósticos de todos',
+    },
+    matchPredictions: {
+      pageTitle: 'Pronósticos del partido {number} | Copa.Guru',
+      title: 'PRONÓSTICOS DEL PARTIDO {number}',
+      subtitle: 'Lo que pronosticó cada participante para este partido.',
+      count: {
+        one: '{count} pronóstico',
+        other: '{count} pronósticos',
+      },
+      listLabel: 'Pronósticos de los participantes',
+      empty: 'Nadie hizo un pronóstico para este partido.',
+      notFinished:
+        'Los pronósticos de todos aparecerán aquí cuando termine el partido.',
+      notFound: 'Partido no encontrado.',
+      invalid: 'Número de partido no válido.',
+      error: 'No se pudieron cargar los pronósticos de este partido.',
+      back: '← Volver a los pronósticos',
     },
     scrollTop: 'Volver arriba',
     alternates: [
