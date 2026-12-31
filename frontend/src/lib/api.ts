@@ -254,12 +254,11 @@ export const matchesApi = {
   },
 };
 
-/**
- * Prediction endpoints of issue #25. Not deployed yet: paths and payloads
- * follow the issue and the prediction service (#24) and may change.
- */
 export const predictionsApi = {
-  /** PUT /predictions/batch: saves predictions; started matches are rejected. */
+  /**
+   * PUT /predictions/batch: saves up to 104 predictions. Items are accepted
+   * or rejected one by one, so it resolves even if all are rejected.
+   */
   batchUpsert(predictions: PredictionInputDTO[]) {
     return apiRequest<BatchUpsertResponseDTO>('/predictions/batch', {
       method: 'PUT',

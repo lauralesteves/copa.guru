@@ -158,15 +158,4 @@ describe('PredictionsPage', () => {
     renderAt('/p', <PredictionsPage />, '/p');
     expect(screen.getByRole('heading', { name: t.loginTitle })).toBeTruthy();
   });
-
-  it('shows the name and photo of the logged-in user', () => {
-    auth.value = { status: 'authenticated', user, logout: vi.fn() };
-    renderAt('/p', <PredictionsPage />, '/p');
-
-    expect(
-      screen.getByRole('heading', { name: 'Olá, Ana Souza!' }),
-    ).toBeTruthy();
-    const photo = screen.getByRole('img', { name: 'Foto de Ana Souza' });
-    expect(photo.getAttribute('src')).toBe(user.picture);
-  });
 });

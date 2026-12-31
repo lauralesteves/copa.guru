@@ -6,10 +6,13 @@ import { GoogleLoginButton } from './GoogleLoginButton';
 interface LoginPageProps {
   /** Route opened after a successful login. */
   redirectTo?: string;
+  /** Why the login is being asked for, e.g. an expired session. */
+  notice?: string;
 }
 
 export function LoginPage({
   redirectTo = LOGIN_REDIRECT_PATH,
+  notice,
 }: LoginPageProps) {
   const { t } = useLocale();
   const navigate = useNavigate();
@@ -33,6 +36,15 @@ export function LoginPage({
             {t.auth.loginSubtitle}
           </p>
         </div>
+
+        {notice && (
+          <p
+            role="alert"
+            className="rounded-lg border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-300"
+          >
+            {notice}
+          </p>
+        )}
 
         <GoogleLoginButton
           onSuccess={() => navigate(redirectTo, { replace: true })}

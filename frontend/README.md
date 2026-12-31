@@ -114,14 +114,14 @@ frontend/
 | `/es` | Home em espanhol |
 | `/privacidade` | Política de privacidade |
 | `/termos` | Termos de uso |
-| `/palpites` | Login com Google para visitantes; para usuários logados, placeholder até o formulário de palpites (#37) |
+| `/palpites` | Login com Google para visitantes; para usuários logados, resumo e formulário de palpites |
 | `/palpites/callback` | Retorno do login com Google no fluxo por redirecionamento |
 
 As traduções ficam em `src/i18n/translations.ts`. Após o build do Vite, `scripts/generate-html.ts` gera um HTML para cada rota acima com título, descrição e tags Open Graph no idioma correto.
 
 ## API e autenticação
 
-- `src/lib/api.ts`: client HTTP sobre `fetch` nativo. Expõe `apiRequest` e funções por domínio (`authApi`, `leaderboardApi`, `matchesApi`, `predictionsApi`), tipadas com os DTOs do backend em `src/types/api.ts`. Erros viram `ApiError` (com `status` e a mensagem do backend). Os endpoints de palpites (#25) ainda não existem no backend.
+- `src/lib/api.ts`: client HTTP sobre `fetch` nativo. Expõe `apiRequest` e funções por domínio (`authApi`, `leaderboardApi`, `matchesApi`, `predictionsApi`), tipadas com os DTOs do backend em `src/types/api.ts`. Erros viram `ApiError` (com `status` e a mensagem do backend). O `PUT /predictions/batch` aceita ou rejeita cada item separadamente: traduza as rejeições pelo `code`, já que `reason` vem só em inglês.
 - Requisições autenticadas enviam `Authorization: Bearer <accessToken>`. Em um 401, a sessão é renovada uma única vez via `POST /auth/refresh` (requisições simultâneas compartilham o mesmo refresh) e a requisição é repetida. Se o próprio refresh falhar com 401, a sessão é encerrada. Um 403 nunca dispara refresh: é uma resposta de negócio (ex.: palpites de um jogo ainda não finalizado). O `logout()` também passa pelo refresh, para revogar o refresh token no backend mesmo com o access token expirado.
 - `src/lib/tokenStorage.ts`: o access token fica só em memória; o refresh token fica no `localStorage` (`copa-guru-refresh-token`).
 - `src/components/Auth/AuthProvider.tsx` envolve a app em `main.tsx` e restaura a sessão ao carregar a página quando existe refresh token. Nos componentes, use `useAuth()` (`src/hooks/useAuth.ts`): `status`, `user`, `accessToken`, `isAuthenticated`, `login(code, redirectUri?)`, `logout()` e `refresh()`.
@@ -132,6 +132,13 @@ As traduções ficam em `src/i18n/translations.ts`. Após o build do Vite, `scri
 - Se o navegador bloquear o popup, o botão cai para o fluxo por redirecionamento: o Google volta para `/palpites/callback` com `code` e `state`, o `state` é conferido com o salvo no `sessionStorage` e o código é trocado com `redirectUri` igual a `<origem>/palpites/callback`.
 - `LoginPage` (logo + botão) redireciona para `/palpites` após o login. Com sessão ativa, a navbar mostra foto, primeiro nome e o botão "Sair".
 - No Google Cloud Console, o client OAuth precisa ter em **Origens JavaScript autorizadas** cada origem do frontend (ex.: `http://localhost:5006`, `https://copa.guru`) e em **URIs de redirecionamento autorizados** `<origem>/palpites/callback` de cada uma delas.
+
+### Formulário de palpites
+
+- `PredictionsPage` mostra o login ou o `PredictionsDashboard` (resumo, jogos por data ou por grupo e barra de salvar). Dados, rascunhos e envio ficam em `src/hooks/usePredictionForm.ts`; as regras puras, em `predictionUtils.ts`. É independente do `usePredictions` da home, que é local e não usa a API.
+- Um jogo é editável enquanto está `SCHEDULED`, não começou e tem os dois times definidos. O relógio é conferido a cada 10 segundos e ao salvar.
+- Só palpites alterados e completos são enviados. Os rascunhos ficam no `sessionStorage` (`copa-guru-prediction-drafts:<userId>`) até serem salvos, então sobrevivem a falhas, a um reload e a um novo login após a sessão expirar.
+- Datas e horários aparecem no fuso do navegador.
 
 ## CI/CD
 
