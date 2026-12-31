@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getTeams } from '../../data/teams';
 import type { Prediction } from '../../hooks/usePredictions';
 import { useScrollReveal } from '../../hooks/useScrollReveal';
@@ -22,7 +23,7 @@ export function PredictionSection({
   stats,
   clearAll,
 }: PredictionSectionProps) {
-  const { t } = useLocale();
+  const { t, basePath } = useLocale();
   const [showConfetti, setShowConfetti] = useState(false);
   const [showShareCard, setShowShareCard] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -49,6 +50,19 @@ export function PredictionSection({
         </p>
 
         <div ref={contentRef} className="space-y-8">
+          {/* The section below is local to the browser; /palpites is the real game */}
+          <div className="flex flex-col items-center justify-between gap-4 rounded-xl border border-copa-gold/40 bg-copa-gold/10 p-6 text-center sm:flex-row sm:text-left">
+            <p className="text-lg font-semibold text-white">
+              {t.predictions.ctaTitle}
+            </p>
+            <Link
+              to={`${basePath}/palpites`}
+              className="shrink-0 rounded-lg bg-copa-gold px-6 py-3 text-sm font-semibold uppercase tracking-wider text-copa-dark hover:bg-copa-gold-light transition-colors"
+            >
+              {t.predictions.ctaButton}
+            </Link>
+          </div>
+
           {/* Progress */}
           <div className="bg-white/5 border border-white/10 rounded-xl p-6">
             <div className="flex items-center justify-between mb-3">
