@@ -16,8 +16,8 @@ interface NavbarProps {
 
 export function Navbar({ onLogoTap }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
-  const { basePath } = useLocale();
-  const { user } = useAuth();
+  const { t, basePath } = useLocale();
+  const { status, user } = useAuth();
 
   useEffect(() => {
     function handleScroll() {
@@ -37,6 +37,7 @@ export function Navbar({ onLogoTap }: NavbarProps) {
     >
       <div className="flex items-center px-6 pr-[80px]">
         <div className="flex items-center gap-2">
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: hidden easter egg, the link beside it goes home */}
           <img
             src="/images/logo.webp"
             alt=""
@@ -48,19 +49,19 @@ export function Navbar({ onLogoTap }: NavbarProps) {
           />
           <Link
             to={basePath || '/'}
-            className="font-display text-copa-gold text-3xl md:text-4xl tracking-wider hover:text-copa-gold-light transition-colors"
+            className="font-display text-copa-gold text-3xl md:text-4xl xl:text-3xl 2xl:text-4xl tracking-wider hover:text-copa-gold-light transition-colors"
           >
             COPA.GURU
           </Link>
         </div>
 
-        <div className="hidden md:flex items-center ml-auto gap-6">
+        <div className="hidden xl:flex items-center ml-auto gap-3 2xl:gap-6">
           <NavLinks />
           <div className="border-l border-white/20 h-5" />
           <SocialIcons />
           <div className="border-l border-white/20 h-5" />
           <LanguageFlag />
-          {user && (
+          {status !== 'loading' && (
             <>
               <div className="border-l border-white/20 h-5" />
               <UserMenu />
@@ -68,10 +69,14 @@ export function Navbar({ onLogoTap }: NavbarProps) {
           )}
         </div>
 
-        <div className="ml-auto md:hidden flex items-center gap-2">
-          {user && (
-            <Link to={LOGIN_REDIRECT_PATH} aria-label={user.name}>
-              <UserAvatar user={user} />
+        <div className="ml-auto xl:hidden flex items-center gap-2">
+          {status !== 'loading' && (
+            <Link
+              to={`${basePath}${LOGIN_REDIRECT_PATH}`}
+              aria-label={user?.name}
+              className="max-[359px]:hidden text-sm font-semibold text-copa-gold hover:text-copa-gold-light transition-colors"
+            >
+              {user ? <UserAvatar user={user} /> : t.auth.signIn}
             </Link>
           )}
           <MobileMenu />

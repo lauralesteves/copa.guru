@@ -32,8 +32,18 @@ afterEach(() => {
 });
 
 describe('UserMenu', () => {
-  it('renders nothing when logged out', () => {
-    auth.value = { user: null, logout: vi.fn() };
+  it('offers to sign in when logged out', () => {
+    auth.value = { status: 'anonymous', user: null, logout: vi.fn() };
+    const onNavigate = vi.fn();
+    renderMenu(onNavigate);
+    const link = screen.getByRole('link', { name: 'Entrar' });
+    expect(link.getAttribute('href')).toBe('/palpites');
+    fireEvent.click(link);
+    expect(onNavigate).toHaveBeenCalledOnce();
+  });
+
+  it('renders nothing while the session is being restored', () => {
+    auth.value = { status: 'loading', user: null, logout: vi.fn() };
     const { container } = renderMenu();
     expect(container.textContent).toBe('');
   });
