@@ -117,8 +117,6 @@ export interface MatchFilters {
 }
 
 // Predictions
-// The prediction endpoints (issue #25) are not deployed yet. These shapes
-// follow the prediction service of issue #24 and may change with #25.
 
 export interface PredictionMatchDTO {
   team1: string;
@@ -149,9 +147,19 @@ export interface PredictionInputDTO {
   goals2: number;
 }
 
+export type RejectionCode =
+  | 'GOALS_REQUIRED'
+  | 'INVALID_SCORE'
+  | 'MATCH_NOT_FOUND'
+  | 'PREDICTION_CLOSED'
+  | 'DUPLICATED_MATCH';
+
 export interface RejectedPredictionDTO {
+  /** Position of the item in the request. */
   index: number;
   matchNumber: number;
+  /** Stable identifier to translate from; `reason` is English only. */
+  code: RejectionCode;
   reason: string;
 }
 
