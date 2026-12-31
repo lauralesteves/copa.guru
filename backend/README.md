@@ -123,7 +123,7 @@ backend/
 │   ├── api/              # Um entrypoint por endpoint (health, auth/*, leaderboard/*, matches/*, predictions/*) e o cors_preflight (OPTIONS)
 │   ├── auth/
 │   │   └── bearer_authorizer/  # Lambda authorizer do API Gateway (JWT)
-│   └── workers/          # Reservado para workers assíncronos (ainda vazio)
+│   └── workers/          # Workers assíncronos (veja Workers)
 ├── scripts/
 │   ├── create-local-user/  # Cria usuário local (make local-user)
 │   ├── load-check/         # Teste de carga pós-deploy do throttling (make load-check)
@@ -178,6 +178,19 @@ O `template_test.go` (roda no `go test ./...` e no CI) lê o `template.yml` e fa
 - as gateway responses perderem os headers de CORS ou passarem a enviar `Access-Control-Allow-Credentials`.
 
 A fonte de verdade é o `template.yml`. Exemplos de requisição estão na coleção em `docs/postman/`.
+
+## Workers
+
+Lambdas sem rota HTTP, em `lambdas/workers/`:
+
+| Worker | Disparo | O que faz |
+|-|-|-|
+| `sync_matches` | Diário às 06:00 UTC | Importa as partidas da football-data.org |
+| `sync_results` | A cada 5 minutos | Atualiza os resultados e invoca `calculate_scores` para cada partida encerrada |
+| `calculate_scores` | Invocado por `sync_results` (async) | Pontua os palpites da partida e invoca `rebuild_leaderboard` |
+| `rebuild_leaderboard` | Invocado por `calculate_scores` (async) e diário às 04:00 UTC | Recalcula o ranking inteiro a partir dos palpites pontuados |
+
+O `rebuild_leaderboard` é idempotente e pode ser invocado manualmente com `{}`. O ranking novo é montado em uma collection temporária (`leaderboard_staging_<id>`) e renomeado sobre a `leaderboard`, então a API nunca lê um ranking vazio ou parcial, mesmo com execuções simultâneas.
 
 ## Rate limiting
 
@@ -267,13 +280,12 @@ Em **Settings > Secrets and variables > Actions > Variables**:
 
 | Variável | Parâmetro do template | Descrição |
 |-|-|-|
-| `REBUILD_LEADERBOARD_FUNCTION_NAME` | `RebuildLeaderboardFunctionName` | Nome da Lambda de rebuild do leaderboard. Só é enviada quando a variável está definida e não vazia |
 | `API_DOMAIN_NAME` | `ApiDomainName` | Domínio customizado da API (veja [Domínio customizado](#domínio-customizado-apicopaguru)) |
 | `API_CERTIFICATE_ARN` | `ApiCertificateArn` | ARN do certificado ACM em `us-east-1` para o domínio |
 | `HOSTED_ZONE_ID` | `HostedZoneId` | Hosted zone do Route 53, quando o DNS estiver lá |
 | `CORS_ALLOWED_ORIGINS` | `CorsAllowedOrigins` | Origens liberadas no CORS (veja [CORS](#cors)) |
 
-Atenção: um parâmetro omitido em `--parameter-overrides` **não** volta ao padrão do template numa stack existente. O `sam deploy` envia `UsePreviousValue=True` para parâmetros omitidos, então eles mantêm o valor atual da stack; o `Default` do template só vale na criação da stack ou para parâmetros novos. Para limpar um parâmetro opcional que já tem valor, é preciso enviá-lo explicitamente vazio (ex.: um deploy manual com `--parameter-overrides RebuildLeaderboardFunctionName=""`).
+Atenção: um parâmetro omitido em `--parameter-overrides` **não** volta ao padrão do template numa stack existente. O `sam deploy` envia `UsePreviousValue=True` para parâmetros omitidos, então eles mantêm o valor atual da stack; o `Default` do template só vale na criação da stack ou para parâmetros novos. Para limpar um parâmetro opcional que já tem valor, é preciso enviá-lo explicitamente vazio (ex.: um deploy manual com `--parameter-overrides ApiDomainName=""`).
 
 Ao adicionar um parâmetro novo ao `template.yml` sem valor padrão seguro, inclua o secret correspondente no passo **Deploy** do workflow e nesta tabela.
 

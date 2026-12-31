@@ -4,6 +4,7 @@ package services
 
 import (
 	"log/slog"
+	"time"
 
 	svcerr "github.com/lauralesteves/copa-guru-backend/internal/middlewares"
 	"github.com/lauralesteves/copa-guru-backend/internal/models"
@@ -60,7 +61,11 @@ func (s *leaderboardService) GetUserPosition(userId string) (*models.Leaderboard
 
 // RebuildLeaderboard aggregates all scored predictions, ranks users by points
 // (tiebreaker: exactScores > correctResults), and replaces the leaderboard collection.
+// It is idempotent: the ranking is always recomputed from the predictions. Users
+// without scored predictions are left out.
 func (s *leaderboardService) RebuildLeaderboard() error {
+	start := time.Now()
+
 	entries, err := s.predictionRepo.AggregateLeaderboard()
 	if err != nil {
 		slog.Error("failed to aggregate leaderboard", "error", err)
@@ -76,6 +81,6 @@ func (s *leaderboardService) RebuildLeaderboard() error {
 		return svcerr.NewInternalError("failed to replace leaderboard", err)
 	}
 
-	slog.Info("leaderboard rebuilt", "totalUsers", len(entries))
+	slog.Info("leaderboard rebuilt", "totalUsers", len(entries), "durationMs", time.Since(start).Milliseconds())
 	return nil
 }

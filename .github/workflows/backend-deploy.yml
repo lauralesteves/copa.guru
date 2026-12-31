@@ -73,7 +73,6 @@ jobs:
           FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
           ADMIN_USER: ${{ secrets.ADMIN_USER }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          REBUILD_LEADERBOARD_FUNCTION_NAME: ${{ vars.REBUILD_LEADERBOARD_FUNCTION_NAME }}
           API_DOMAIN_NAME: ${{ vars.API_DOMAIN_NAME }}
           API_CERTIFICATE_ARN: ${{ vars.API_CERTIFICATE_ARN }}
           HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
@@ -114,7 +113,6 @@ jobs:
           add_param FootballDataAPIKey          FOOTBALL_DATA_API_KEY          required
           add_param AdminUser                   ADMIN_USER                     required
           add_param AdminPassword               ADMIN_PASSWORD                 required
-          add_param RebuildLeaderboardFunctionName REBUILD_LEADERBOARD_FUNCTION_NAME optional
           add_param ApiDomainName               API_DOMAIN_NAME                optional
           add_param ApiCertificateArn           API_CERTIFICATE_ARN            optional
           add_param HostedZoneId                HOSTED_ZONE_ID                 optional

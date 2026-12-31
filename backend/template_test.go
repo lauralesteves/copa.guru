@@ -1,7 +1,7 @@
 // Package template_test checks invariants of template.yml that sam validate
 // does not catch: every API route needs a CORS preflight, the auth of each
-// route is reviewed, throttling overrides point at real routes and API
-// Gateway errors stay readable by the browser.
+// route is reviewed, throttling overrides point at real routes, API Gateway
+// errors stay readable by the browser and the leaderboard rebuild is triggered.
 package template_test
 
 import (
@@ -341,5 +341,40 @@ func TestGatewayResponsesAreReadableByTheBrowser(t *testing.T) {
 	}
 	if got := str(responses, "THROTTLED", "StatusCode"); got != "429" {
 		t.Errorf("THROTTLED StatusCode = %q, want 429", got)
+	}
+}
+
+func TestRebuildLeaderboardTriggers(t *testing.T) {
+	const worker = "RebuildLeaderboardFunction"
+	res := resources(t, loadTemplate(t))
+
+	if got := str(res, worker, "Properties", "Timeout"); got != "30" {
+		t.Errorf("%s Timeout = %q, want 30", worker, got)
+	}
+
+	var schedules []string
+	events, _ := get(res, worker, "Properties", "Events").(map[string]any)
+	for _, ev := range events {
+		if str(ev, "Type") == "Schedule" {
+			schedules = append(schedules, str(ev, "Properties", "Schedule"))
+		}
+	}
+	if len(schedules) != 1 || schedules[0] != "cron(0 4 * * ? *)" {
+		t.Errorf("%s schedules = %v, want only cron(0 4 * * ? *)", worker, schedules)
+	}
+
+	caller := get(res, "CalculateScoresFunction", "Properties")
+	if got := str(caller, "Environment", "Variables", "REBUILD_LEADERBOARD_FUNCTION", "Ref"); got != worker {
+		t.Errorf("REBUILD_LEADERBOARD_FUNCTION references %q, want %s", got, worker)
+	}
+	allowed := false
+	policies, _ := get(caller, "Policies").([]any)
+	for _, p := range policies {
+		if str(p, "LambdaInvokePolicy", "FunctionName", "Ref") == worker {
+			allowed = true
+		}
+	}
+	if !allowed {
+		t.Errorf("CalculateScoresFunction has no LambdaInvokePolicy for %s", worker)
 	}
 }
