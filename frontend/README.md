@@ -116,8 +116,14 @@ frontend/
 | `/termos` | Termos de uso |
 | `/palpites` | Login com Google para visitantes; para usuários logados, resumo e formulário de palpites |
 | `/palpites/callback` | Retorno do login com Google no fluxo por redirecionamento |
+| `/palpites/leaderboard` | Ranking dos participantes |
+| `/palpites/jogo/:id` | Palpites de todos para um jogo encerrado (`:id` é o número do jogo) |
 
-As traduções ficam em `src/i18n/translations.ts`. Após o build do Vite, `scripts/generate-html.ts` gera um HTML para cada rota acima com título, descrição e tags Open Graph no idioma correto.
+As rotas de `/palpites` também existem com os prefixos `/en` e `/es`; `/privacidade` e `/termos` só existem em português.
+
+As traduções ficam em `src/i18n/translations.ts`. Após o build do Vite, `scripts/generate-html.ts` gera um HTML para cada rota acima, em cada idioma, com título, descrição e tags Open Graph no idioma correto. A exceção é `/palpites/jogo/:id`, que é dinâmica: em um acesso direto, o CloudFront responde com o `index.html` da raiz (título e descrição em português) e o app abre a rota certa.
+
+Fora da home, os links de seção da navbar levam a `/#secao`; `src/hooks/useRouteScroll.ts` posiciona a página na seção depois que ela carrega e abre as demais páginas no topo.
 
 ## API e autenticação
 
@@ -130,7 +136,8 @@ As traduções ficam em `src/i18n/translations.ts`. Após o build do Vite, `scri
 
 - `GoogleLoginButton` (`src/components/Auth/`) usa `useGoogleLogin` do `@react-oauth/google` com `flow: 'auth-code'`: o clique abre o popup do Google e o `code` retornado é enviado para `POST /auth/google` via `useAuth().login(code)`, com `redirectUri` `postmessage` (valor exigido pelo Google para códigos obtidos no popup).
 - Se o navegador bloquear o popup, o botão cai para o fluxo por redirecionamento: o Google volta para `/palpites/callback` com `code` e `state`, o `state` é conferido com o salvo no `sessionStorage` e o código é trocado com `redirectUri` igual a `<origem>/palpites/callback`.
-- `LoginPage` (logo + botão) redireciona para `/palpites` após o login. Com sessão ativa, a navbar mostra foto, primeiro nome e o botão "Sair".
+- A URI de redirecionamento é a mesma em todos os idiomas. O idioma em uso fica no `sessionStorage` e é retomado na volta.
+- `LoginPage` (logo + botão) redireciona para `/palpites`, no idioma atual, após o login. Com sessão ativa, a navbar mostra a foto e o botão "Sair"; sem sessão, mostra "Entrar".
 - No Google Cloud Console, o client OAuth precisa ter em **Origens JavaScript autorizadas** cada origem do frontend (ex.: `http://localhost:5006`, `https://copa.guru`) e em **URIs de redirecionamento autorizados** `<origem>/palpites/callback` de cada uma delas.
 
 ### Formulário de palpites
@@ -139,6 +146,7 @@ As traduções ficam em `src/i18n/translations.ts`. Após o build do Vite, `scri
 - Um jogo é editável enquanto está `SCHEDULED`, não começou e tem os dois times definidos. O relógio é conferido a cada 10 segundos e ao salvar.
 - Só palpites alterados e completos são enviados. Os rascunhos ficam no `sessionStorage` (`copa-guru-prediction-drafts:<userId>`) até serem salvos, então sobrevivem a falhas, a um reload e a um novo login após a sessão expirar.
 - Datas e horários aparecem no fuso do navegador.
+- Cards de jogos encerrados levam a `MatchPredictionsPage`, com os palpites de todos (`GET /predictions/match/{matchNumber}`, público). O backend responde 403 até o jogo terminar.
 
 ## CI/CD
 
