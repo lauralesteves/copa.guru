@@ -100,11 +100,6 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
-  RebuildLeaderboardFunctionName:
-    Type: String
-    Description: Name of the rebuild_leaderboard worker Lambda invoked by calculate_scores after a match is scored. Empty disables the invocation (logged and skipped).
-    Default: ""
-    AllowedPattern: "^[a-zA-Z0-9-_]*$"
   # API Gateway throttling (token bucket). The "/*" "*" entry is a per-method
   # default: each route+method gets its own bucket, shared by all clients.
   # Stage limits cannot exceed the account limit of the region (10,000 rps,
@@ -169,7 +164,6 @@ Rules:
         AssertDescription: ApiDomainName requires ApiCertificateArn (existing certificate) or HostedZoneId (certificate validated by the stack).
 
 Conditions:
-  HasRebuildLeaderboardFunction: !Not [!Equals [!Ref RebuildLeaderboardFunctionName, ""]]
   HasApiDomain: !Not [!Equals [!Ref ApiDomainName, ""]]
   HasApiCertificateArn: !Not [!Equals [!Ref ApiCertificateArn, ""]]
   HasHostedZone: !Not [!Equals [!Ref HostedZoneId, ""]]
@@ -648,13 +642,34 @@ Resources:
         Variables:
           MONGODB_DSN: !Ref MongoDBDSN
           MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
-          REBUILD_LEADERBOARD_FUNCTION: !Ref RebuildLeaderboardFunctionName
+          REBUILD_LEADERBOARD_FUNCTION: !Ref RebuildLeaderboardFunction
       Policies:
-        - !If
-          - HasRebuildLeaderboardFunction
-          - LambdaInvokePolicy:
-              FunctionName: !Ref RebuildLeaderboardFunctionName
-          - !Ref AWS::NoValue
+        - LambdaInvokePolicy:
+            FunctionName: !Ref RebuildLeaderboardFunction
+
+  # Invoked asynchronously by CalculateScoresFunction after each scored match;
+  # the daily schedule is a safety net in case one of those runs was lost.
+  RebuildLeaderboardFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-worker-rebuild-leaderboard
+      Handler: bootstrap
+      CodeUri: lambdas/workers/rebuild_leaderboard
+      Timeout: 30
+      Environment:
+        Variables:
+          MONGODB_DSN: !Ref MongoDBDSN
+          MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
+      Events:
+        DailySchedule:
+          Type: Schedule
+          Properties:
+            Name: copa-guru-rebuild-leaderboard-daily
+            Description: Rebuild the leaderboard daily at 04:00 UTC
+            Schedule: cron(0 4 * * ? *)
+            Enabled: true
 
   SyncMatchesFunction:
     Type: AWS::Serverless::Function
