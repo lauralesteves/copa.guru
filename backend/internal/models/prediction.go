@@ -66,3 +66,37 @@ type ScoreResult struct {
 	ExactScores    int `json:"exactScores"`
 	CorrectResults int `json:"correctResults"`
 }
+
+type PredictionWithMatch struct {
+	Prediction `bson:",inline"`
+	Match      *Match `bson:"match"`
+}
+
+type PredictionWithUser struct {
+	Prediction  `bson:",inline"`
+	UserName    string `bson:"userName"`
+	UserPicture string `bson:"userPicture"`
+}
+
+type UserPredictions struct {
+	Predictions []*PredictionWithMatch
+	Summary     PredictionSummary
+}
+
+type MatchPredictions struct {
+	Match       *Match
+	Predictions []*PredictionWithUser
+}
+
+// ToDTO hides points and results until the match has finished.
+func (p *PredictionWithMatch) ToDTO() *PredictionDTO {
+	dto := p.Prediction.ToDTO(p.Match)
+	if p.Match == nil || p.Match.Status != MatchStatusFinished {
+		dto.Points = nil
+		if dto.Match != nil {
+			dto.Match.Goals1 = nil
+			dto.Match.Goals2 = nil
+		}
+	}
+	return dto
+}

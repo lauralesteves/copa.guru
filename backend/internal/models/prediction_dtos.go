@@ -26,7 +26,13 @@ type PredictionMatchDTO struct {
 	Status MatchStatus `json:"status"`
 }
 
-// PredictionFilters narrows ListByUserId by fields of the predicted match.
+type MatchPredictionDTO struct {
+	Prediction  *PredictionDTO `json:"prediction"`
+	UserName    string         `json:"userName"`
+	UserPicture string         `json:"userPicture"`
+}
+
+// PredictionFilters narrows ListByUserWithMatch by fields of the predicted match.
 // Empty fields are ignored.
 type PredictionFilters struct {
 	Stage string
@@ -53,4 +59,45 @@ type PredictionDistribution struct {
 	HomeWin int    `json:"homeWin" bson:"homeWin"`
 	Draw    int    `json:"draw" bson:"draw"`
 	AwayWin int    `json:"awayWin" bson:"awayWin"`
+}
+
+// PredictionInput distinguishes missing scores from zero.
+type PredictionInput struct {
+	MatchNumber int  `json:"matchNumber"`
+	Goals1      *int `json:"goals1"`
+	Goals2      *int `json:"goals2"`
+}
+
+type RejectionCode string
+
+const (
+	GoalsRequired    RejectionCode = "GOALS_REQUIRED"
+	InvalidScore     RejectionCode = "INVALID_SCORE"
+	MatchNotFound    RejectionCode = "MATCH_NOT_FOUND"
+	PredictionClosed RejectionCode = "PREDICTION_CLOSED"
+	DuplicatedMatch  RejectionCode = "DUPLICATED_MATCH"
+)
+
+// RejectedPrediction identifies an invalid item by its original index.
+type RejectedPrediction struct {
+	Index       int           `json:"index"`
+	MatchNumber int           `json:"matchNumber"`
+	Code        RejectionCode `json:"code"`
+	Reason      string        `json:"reason"`
+}
+
+// BatchResult reports saved predictions and individual rejections.
+type BatchResult struct {
+	Saved    int                  `json:"saved"`
+	Rejected []RejectedPrediction `json:"rejected"`
+}
+
+type MyPredictionsResponse struct {
+	Predictions []*PredictionDTO  `json:"predictions"`
+	Summary     PredictionSummary `json:"summary"`
+}
+
+type MatchPredictionsResponse struct {
+	Match       *MatchDTO             `json:"match"`
+	Predictions []*MatchPredictionDTO `json:"predictions"`
 }
