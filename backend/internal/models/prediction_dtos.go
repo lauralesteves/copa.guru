@@ -68,6 +68,12 @@ type PredictionInput struct {
 	Goals2      *int `json:"goals2"`
 }
 
+// BatchUpsertRequestDTO is the body of PUT /predictions/batch. Items are
+// validated one by one by the service, so an invalid one does not fail the rest.
+type BatchUpsertRequestDTO struct {
+	Predictions []PredictionInput `json:"predictions" validate:"required"`
+}
+
 type RejectionCode string
 
 const (

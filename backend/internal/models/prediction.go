@@ -100,3 +100,29 @@ func (p *PredictionWithMatch) ToDTO() *PredictionDTO {
 	}
 	return dto
 }
+
+func (u *UserPredictions) ToDTO() *MyPredictionsResponse {
+	dtos := make([]*PredictionDTO, len(u.Predictions))
+	for i, p := range u.Predictions {
+		dtos[i] = p.ToDTO()
+	}
+	return &MyPredictionsResponse{Predictions: dtos, Summary: u.Summary}
+}
+
+// ToDTO exposes only the prediction and the user's name and picture, since the
+// response is public.
+func (p *PredictionWithUser) ToDTO() *MatchPredictionDTO {
+	return &MatchPredictionDTO{
+		Prediction:  p.Prediction.ToDTO(nil),
+		UserName:    p.UserName,
+		UserPicture: p.UserPicture,
+	}
+}
+
+func (m *MatchPredictions) ToDTO() *MatchPredictionsResponse {
+	dtos := make([]*MatchPredictionDTO, len(m.Predictions))
+	for i, p := range m.Predictions {
+		dtos[i] = p.ToDTO()
+	}
+	return &MatchPredictionsResponse{Match: m.Match.ToDTO(), Predictions: dtos}
+}

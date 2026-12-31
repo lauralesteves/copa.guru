@@ -120,7 +120,7 @@ backend/
 │       └── external/
 │           └── google_oauth/  # Adapter e service do Google OAuth2
 ├── lambdas/
-│   ├── api/              # Um entrypoint por endpoint (health, auth/*, leaderboard/*) e o cors_preflight (OPTIONS)
+│   ├── api/              # Um entrypoint por endpoint (health, auth/*, leaderboard/*, matches/*, predictions/*) e o cors_preflight (OPTIONS)
 │   ├── auth/
 │   │   └── bearer_authorizer/  # Lambda authorizer do API Gateway (JWT)
 │   └── workers/          # Reservado para workers assíncronos (ainda vazio)
@@ -152,18 +152,29 @@ Os services retornam objetos de domínio. O mapeamento para DTOs acontece nos co
 | `GET` | `/leaderboard/{userId}` | Pública (`NONE`) | 100 / 200 (padrão) |
 | `GET` | `/matches` | Pública (`NONE`) | 100 / 200 (padrão) |
 | `GET` | `/matches/{matchNumber}` | Pública (`NONE`) | 100 / 200 (padrão) |
+| `PUT` | `/predictions/batch` | Bearer token | 20 / 40 (`PredictionsThrottling*`) |
+| `GET` | `/predictions/me` | Bearer token | 100 / 200 (padrão) |
+| `GET` | `/predictions/match/{matchNumber}` | Pública (`NONE`), só partidas encerradas | 100 / 200 (padrão) |
 | `PUT` | `/admin/matches/{matchNumber}/result` | Basic (`BasicAuthorizer`) | 2 / 5 (`AdminThrottling*`) |
 | `OPTIONS` | todas as rotas acima | Pública (`NONE`), preflight de CORS | 100 / 200 (padrão) |
 
-O authorizer padrão da API é o `BearerTokenAuthorizer`: uma rota só é pública se declarar `Auth.Authorizer: NONE`. As rotas públicas expõem apenas dados de leitura do bolão (partidas, ranking com nome e foto) ou são o próprio login (`/auth/google`, `/auth/refresh`, que recebem a credencial no corpo).
+O authorizer padrão da API é o `BearerTokenAuthorizer`: uma rota só é pública se declarar `Auth.Authorizer: NONE`. As rotas públicas expõem apenas dados de leitura do bolão (partidas, ranking e palpites de partidas encerradas, com nome e foto) ou são o próprio login (`/auth/google`, `/auth/refresh`, que recebem a credencial no corpo).
 
 Toda rota também responde `OPTIONS` (preflight de CORS) pela `CorsPreflightFunction`. Ao criar uma rota nova, adicione o evento `OPTIONS` correspondente nessa função. Uma única rota `OPTIONS /{proxy+}` não funciona: o API Gateway escolhe o recurso mais específico (por exemplo `/auth/me`) e não volta para o `/{proxy+}` quando o método não existe nele.
+
+### Palpites
+
+- `PUT /predictions/batch` recebe `{"predictions": [{"matchNumber": 1, "goals1": 2, "goals2": 0}]}` (até 104 itens). Cada item é validado separadamente: os válidos são salvos e os demais voltam em `rejected`, com `index`, `matchNumber`, `code` e `reason`. A resposta é `200` mesmo que todos sejam rejeitados. Os códigos são `GOALS_REQUIRED`, `INVALID_SCORE`, `MATCH_NOT_FOUND`, `PREDICTION_CLOSED` e `DUPLICATED_MATCH`.
+- `GET /predictions/me` aceita os filtros `stage` e `group`, com os mesmos valores de `GET /matches`. O `summary` considera apenas os palpites filtrados.
+- `GET /predictions/match/{matchNumber}` responde `403` enquanto a partida não estiver `FINISHED`.
+
+### Validação do template
 
 O `template_test.go` (roda no `go test ./...` e no CI) lê o `template.yml` e falha se:
 
 - alguma rota não tiver o `OPTIONS` correspondente na `CorsPreflightFunction` (ou sobrar `OPTIONS` sem rota);
 - uma rota for criada, removida ou mudar de authorizer sem atualizar a tabela revisada `expectedRouteAuth` (e esta tabela);
-- um override de throttling apontar para uma rota inexistente, ou uma rota sensível (`/auth/google`, `/auth/refresh`, `/admin/*`, `PUT /predictions/batch` quando existir) ficar sem limite mais restrito que o padrão;
+- um override de throttling apontar para uma rota inexistente, ou uma rota sensível (`/auth/google`, `/auth/refresh`, `/admin/*`, `PUT /predictions/batch`) ficar sem limite mais restrito que o padrão;
 - as gateway responses perderem os headers de CORS ou passarem a enviar `Access-Control-Allow-Credentials`.
 
 A fonte de verdade é o `template.yml`. Exemplos de requisição estão na coleção em `docs/postman/`.
@@ -177,10 +188,11 @@ O throttling é configurado nos method settings do stage `Prod` do API Gateway (
 | `ApiThrottlingRateLimit` / `ApiThrottlingBurstLimit` | 100 / 200 | Cada rota+método, separadamente (`/*`, `*`) |
 | `AuthThrottlingRateLimit` / `AuthThrottlingBurstLimit` | 20 / 40 | `POST /auth/google`, `POST /auth/refresh` |
 | `AdminThrottlingRateLimit` / `AdminThrottlingBurstLimit` | 2 / 5 | `PUT /admin/matches/{matchNumber}/result` |
+| `PredictionsThrottlingRateLimit` / `PredictionsThrottlingBurstLimit` | 20 / 40 | `PUT /predictions/batch` |
 
 - A entrada `/*` `*` é um padrão por método: cada rota+método tem o seu próprio token bucket (100 rps / 200 de burst em `GET /matches`, outros 100/200 em `GET /leaderboard` etc.), e os overrides substituem esse padrão nas rotas listadas. Cada bucket é **compartilhado por todos os clientes** daquela rota. Ele protege as Lambdas e o MongoDB de picos, mas não é um limite por IP ou por usuário: um único cliente abusivo pode consumir a cota dos demais. Limite por IP exigiria AWS WAF (regra rate-based), que tem custo próprio.
 - Acima do limite o API Gateway responde `429 Too Many Requests` sem invocar a Lambda. A gateway response `THROTTLED` devolve `{"message":"Too Many Requests"}`, `Retry-After: 1` e os headers de CORS, para o frontend conseguir ler o 429.
-- Os overrides usam o `ResourcePath` com `/` codificado como `~1` (por exemplo `/auth~1google`) e precisam apontar para rotas existentes, senão a atualização do stage falha. Quando a rota `PUT /predictions/batch` (issue #25) for criada, adicione um override para ela (sugestão: 20 rps / 40 de burst); o `template_test.go` falha até isso ser feito.
+- Os overrides usam o `ResourcePath` com `/` codificado como `~1` (por exemplo `/auth~1google`) e precisam apontar para rotas existentes, senão a atualização do stage falha.
 - Os limites por método não podem passar do limite da conta na região (padrão de 10.000 rps com burst de 5.000), e a soma do tráfego de todas as rotas e de todas as APIs da conta também fica sujeita a esse limite. O limite da conta só muda pedindo aumento de quota à AWS.
 - Para mudar os valores sem alterar código, passe os parâmetros no deploy (`--parameter-overrides ApiThrottlingRateLimit=...`).
 
@@ -323,7 +335,7 @@ curl -i https://api.copa.guru/matches -H "Origin: https://evil.example"
 # HTTP/2 200 sem Access-Control-Allow-Origin (o navegador bloqueia a leitura)
 
 aws apigateway get-stage --rest-api-id <api-id> --stage-name Prod --query methodSettings
-# */* com 100/200, auth/google e auth/refresh com 20/40, admin com 2/5
+# */* com 100/200, auth/google, auth/refresh e predictions/batch com 20/40, admin com 2/5
 ```
 
 O output `ApiUrl` continua apontando para a URL padrão do `execute-api`, que segue funcionando; `ApiDomainUrl` mostra a URL no domínio customizado.

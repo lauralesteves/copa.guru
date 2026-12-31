@@ -162,6 +162,89 @@
 					}
 				}
 			]
+		},
+		{
+			"name": "Predictions",
+			"item": [
+				{
+					"name": "Batch Upsert",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{accessToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"predictions\": [\n\t\t{ \"matchNumber\": 1, \"goals1\": 2, \"goals2\": 0 },\n\t\t{ \"matchNumber\": 2, \"goals1\": 1, \"goals2\": 1 }\n\t]\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/predictions/batch",
+							"host": ["{{baseUrl}}"],
+							"path": ["predictions", "batch"]
+						}
+					}
+				},
+				{
+					"name": "List Mine",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{accessToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/predictions/me?stage=GROUP_STAGE&group=A",
+							"host": ["{{baseUrl}}"],
+							"path": ["predictions", "me"],
+							"query": [
+								{
+									"key": "stage",
+									"value": "GROUP_STAGE"
+								},
+								{
+									"key": "group",
+									"value": "A"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "List By Match",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/predictions/match/1",
+							"host": ["{{baseUrl}}"],
+							"path": ["predictions", "match", "1"]
+						}
+					}
+				}
+			]
 		}
 	]
 }
