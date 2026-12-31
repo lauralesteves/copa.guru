@@ -1,9 +1,11 @@
 name: Frontend Deploy
 
+# Deploy on merge is disabled until the pending VITE_GOOGLE_CLIENT_ID variable is configured.
+# Restore the push trigger below to re-enable it; manual runs still work.
 on:
-  push:
-    branches: [main]
-    paths: ['frontend/**', '.github/workflows/frontend-deploy.yml']
+  # push:
+  #   branches: [main]
+  #   paths: ['frontend/**', '.github/workflows/frontend-deploy.yml']
   workflow_dispatch:
 
 defaults:

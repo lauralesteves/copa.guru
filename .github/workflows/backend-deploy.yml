@@ -1,9 +1,11 @@
 name: Backend Deploy
 
+# Deploy on merge is disabled until the pending secrets are configured.
+# Restore the push trigger below to re-enable it; manual runs still work.
 on:
-  push:
-    branches: [main]
-    paths: ['backend/**', '.github/workflows/backend-deploy.yml']
+  # push:
+  #   branches: [main]
+  #   paths: ['backend/**', '.github/workflows/backend-deploy.yml']
   workflow_dispatch:
 
 # Deploys are serialized and never cancelled mid-flight: cancelling a
