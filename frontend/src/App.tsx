@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useState } from 'react';
 import { Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { EasterEgg } from './components/EasterEgg';
 import { Footer } from './components/Footer/Footer';
@@ -8,6 +8,7 @@ import { Navbar } from './components/Navbar/Navbar';
 import { SectionSkeleton } from './components/ui/SectionSkeleton';
 import { useKonamiCode } from './hooks/useKonamiCode';
 import { usePredictions } from './hooks/usePredictions';
+import { useScrollToHash, useScrollToTop } from './hooks/useRouteScroll';
 import { useWorldCupData } from './hooks/useWorldCupData';
 import { LocaleContext, getLocaleFromPath } from './i18n/LocaleContext';
 import { translations } from './i18n/translations';
@@ -59,6 +60,11 @@ const PredictionsPage = lazy(() =>
     default: m.PredictionsPage,
   })),
 );
+const MatchPredictionsPage = lazy(() =>
+  import('./components/Predictions/MatchPredictionsPage').then((m) => ({
+    default: m.MatchPredictionsPage,
+  })),
+);
 const GoogleCallbackPage = lazy(() =>
   import('./components/Auth/GoogleCallbackPage').then((m) => ({
     default: m.GoogleCallbackPage,
@@ -88,6 +94,7 @@ function HomePage() {
     useWorldCupData();
   const { predictions, champion, setChampion, stats, clearAll } =
     usePredictions(matches);
+  useScrollToHash();
 
   return (
     <>
@@ -151,6 +158,7 @@ function LocaleLayout() {
   } = useKonamiCode();
 
   useMetaTags(t);
+  useScrollToTop();
 
   return (
     <LocaleContext.Provider value={{ locale, t, basePath }}>
@@ -166,18 +174,51 @@ function LocaleLayout() {
   );
 }
 
-const leaderboardElement = (
-  <Suspense fallback={<SectionSkeleton lines={4} />}>
-    <LeaderboardPage />
-  </Suspense>
-);
+/** Routes that exist in every language. */
+const LOCALE_PREFIXES = ['', '/en', '/es'];
 
 function App() {
   return (
     <Routes>
       <Route element={<LocaleLayout />}>
-        {/* Portuguese (default) */}
-        <Route path="/" element={<HomePage />} />
+        {LOCALE_PREFIXES.map((prefix) => (
+          <Fragment key={prefix}>
+            <Route path={prefix || '/'} element={<HomePage />} />
+            <Route
+              path={`${prefix}/palpites`}
+              element={
+                <Suspense fallback={<SectionSkeleton lines={3} />}>
+                  <PredictionsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path={`${prefix}/palpites/callback`}
+              element={
+                <Suspense fallback={<SectionSkeleton lines={3} />}>
+                  <GoogleCallbackPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path={`${prefix}/palpites/leaderboard`}
+              element={
+                <Suspense fallback={<SectionSkeleton lines={4} />}>
+                  <LeaderboardPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path={`${prefix}/palpites/jogo/:id`}
+              element={
+                <Suspense fallback={<SectionSkeleton lines={4} />}>
+                  <MatchPredictionsPage />
+                </Suspense>
+              }
+            />
+          </Fragment>
+        ))}
+        {/* Portuguese only */}
         <Route
           path="/privacidade"
           element={
@@ -194,29 +235,6 @@ function App() {
             </Suspense>
           }
         />
-        <Route
-          path="/palpites"
-          element={
-            <Suspense fallback={<SectionSkeleton lines={3} />}>
-              <PredictionsPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/palpites/callback"
-          element={
-            <Suspense fallback={<SectionSkeleton lines={3} />}>
-              <GoogleCallbackPage />
-            </Suspense>
-          }
-        />
-        <Route path="/palpites/leaderboard" element={leaderboardElement} />
-        {/* English */}
-        <Route path="/en" element={<HomePage />} />
-        <Route path="/en/palpites/leaderboard" element={leaderboardElement} />
-        {/* Spanish */}
-        <Route path="/es" element={<HomePage />} />
-        <Route path="/es/palpites/leaderboard" element={leaderboardElement} />
         {/* Fallback */}
         <Route path="*" element={<HomePage />} />
       </Route>
