@@ -20,7 +20,10 @@ export function NavLinks({ vertical = false, onNavigate }: NavLinksProps) {
   return (
     <div className={`flex ${vertical ? 'flex-col gap-4' : 'items-center'}`}>
       {sections.map((section, i) => (
-        <span key={section.href} className={vertical ? '' : 'flex items-center'}>
+        <span
+          key={section.href}
+          className={vertical ? '' : 'flex items-center'}
+        >
           <a
             href={section.href}
             onClick={onNavigate}

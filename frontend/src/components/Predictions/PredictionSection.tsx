@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { getTeams } from '../../data/teams';
+import type { Prediction } from '../../hooks/usePredictions';
 import { useScrollReveal } from '../../hooks/useScrollReveal';
 import { useLocale } from '../../i18n/LocaleContext';
-import type { Prediction } from '../../hooks/usePredictions';
 import { Flag } from '../ui/Flag';
 import { Confetti } from './Confetti';
 import { ShareCard } from './ShareCard';
@@ -52,7 +52,9 @@ export function PredictionSection({
           {/* Progress */}
           <div className="bg-white/5 border border-white/10 rounded-xl p-6">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm text-white/60">{t.predictions.progress}</span>
+              <span className="text-sm text-white/60">
+                {t.predictions.progress}
+              </span>
               <span className="text-sm font-bold text-copa-gold">
                 {stats.filled}/{stats.total} jogos
               </span>
@@ -64,7 +66,13 @@ export function PredictionSection({
               />
             </div>
             <p className="text-xs text-white mt-2">
-              <a href="#grupos" className="text-copa-gold hover:text-copa-gold-light transition-colors underline underline-offset-2">{t.predictions.goToGroups}</a> {t.predictions.instruction}
+              <a
+                href="#grupos"
+                className="text-copa-gold hover:text-copa-gold-light transition-colors underline underline-offset-2"
+              >
+                {t.predictions.goToGroups}
+              </a>{' '}
+              {t.predictions.instruction}
             </p>
           </div>
 
@@ -80,7 +88,8 @@ export function PredictionSection({
                   <Flag code={champion} size={96} className="rounded" />
                   <div>
                     <p className="text-copa-gold font-bold text-lg">
-                      {getTeams().find((t) => t.code === champion)?.name ?? champion}
+                      {getTeams().find((t) => t.code === champion)?.name ??
+                        champion}
                     </p>
                     <p className="text-white/60 text-xs uppercase">
                       {t.predictions.yourPick}
@@ -104,11 +113,7 @@ export function PredictionSection({
                     onClick={() => handleChampionSelect(team.code)}
                     className="flex flex-col items-center gap-1 p-2 rounded-lg bg-white/3 border border-transparent hover:border-copa-gold/30 hover:bg-copa-gold/5 transition-all"
                   >
-                    <Flag
-                      code={team.code}
-                      size={48}
-                      className="rounded-sm"
-                    />
+                    <Flag code={team.code} size={48} className="rounded-sm" />
                     <span className="text-[9px] text-white/60 truncate w-full text-center">
                       {team.name}
                     </span>
@@ -141,13 +146,18 @@ export function PredictionSection({
               }}
               className="px-6 py-3 border border-white/10 text-white/60 rounded-lg hover:border-red-500/30 hover:text-red-400 transition-colors text-sm uppercase tracking-wider"
             >
-              {confirmClear ? t.predictions.confirmClear : t.predictions.clearAll}
+              {confirmClear
+                ? t.predictions.confirmClear
+                : t.predictions.clearAll}
             </button>
           </div>
         </div>
       </div>
 
-      <Confetti active={showConfetti} onComplete={() => setShowConfetti(false)} />
+      <Confetti
+        active={showConfetti}
+        onComplete={() => setShowConfetti(false)}
+      />
 
       {showShareCard && (
         <ShareCard
