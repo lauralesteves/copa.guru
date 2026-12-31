@@ -1,4 +1,5 @@
 import { type KeyboardEvent, memo, useId } from 'react';
+import { Link } from 'react-router-dom';
 import { getTeamByCode } from '../../data/teams';
 import { useLocale } from '../../i18n/LocaleContext';
 import type { MatchDTO, RejectionCode } from '../../types/api';
@@ -83,7 +84,7 @@ export const MatchPredictionCard = memo(function MatchPredictionCard({
   rejection,
   onEdit,
 }: MatchPredictionCardProps) {
-  const { t } = useLocale();
+  const { t, basePath } = useLocale();
   const noteId = useId();
   const text = t.myPredictions;
   const styles = STATE_STYLES[state];
@@ -229,6 +230,21 @@ export const MatchPredictionCard = memo(function MatchPredictionCard({
       {venue && (
         <p className="mt-3 text-center text-xs text-white/60">{venue}</p>
       )}
+
+      {match.status === 'FINISHED' && (
+        <p className="mt-3 text-center">
+          <Link
+            to={`${basePath}/palpites/jogo/${match.matchNumber}`}
+            className="text-sm font-semibold text-copa-gold hover:text-copa-gold-light transition-colors"
+          >
+            {text.viewEveryone}
+            <span className="sr-only">
+              {' '}
+              ({interpolate(text.matchNumber, { number: match.matchNumber })})
+            </span>
+          </Link>
+        </p>
+      )}
     </li>
   );
 });
@@ -239,7 +255,7 @@ export function teamName(code: string, undecided: string): string {
   return getTeamByCode(code)?.name ?? code;
 }
 
-function TeamLabel({ code, name }: { code: string; name: string }) {
+export function TeamLabel({ code, name }: { code: string; name: string }) {
   return (
     <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
       <span aria-hidden="true" className="flex h-[30px] items-center">
