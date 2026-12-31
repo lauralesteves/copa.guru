@@ -180,7 +180,6 @@ export interface Translations {
     logout: string;
     greeting: string;
     avatarAlt: string;
-    predictionsSoon: string;
   };
   myPredictions: {
     pageTitle: string;
@@ -407,7 +406,6 @@ export const translations: Record<Locale, Translations> = {
       logout: 'Sair',
       greeting: 'Olá, %name!',
       avatarAlt: 'Foto de %name',
-      predictionsSoon: 'O formulário de palpites chega em breve.',
     },
     myPredictions: {
       pageTitle: 'Palpites | Copa.Guru',
@@ -661,7 +659,6 @@ export const translations: Record<Locale, Translations> = {
       logout: 'Sign out',
       greeting: 'Hi, %name!',
       avatarAlt: 'Photo of %name',
-      predictionsSoon: 'The predictions form is coming soon.',
     },
     myPredictions: {
       pageTitle: 'Predictions | Copa.Guru',
@@ -918,7 +915,6 @@ export const translations: Record<Locale, Translations> = {
       logout: 'Salir',
       greeting: '¡Hola, %name!',
       avatarAlt: 'Foto de %name',
-      predictionsSoon: 'El formulario de pronósticos llegará pronto.',
     },
     myPredictions: {
       pageTitle: 'Pronósticos | Copa.Guru',
