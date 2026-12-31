@@ -1,9 +1,17 @@
+import type { RejectionCode } from '../types/api';
+
 export type Locale = 'pt' | 'en' | 'es';
 
 export interface AlternateSite {
   locale: Locale;
   flag: string;
   label: string;
+}
+
+/** Texts that vary with `{count}`. */
+export interface PluralForms {
+  one: string;
+  other: string;
 }
 
 export interface Translations {
@@ -173,6 +181,57 @@ export interface Translations {
     greeting: string;
     avatarAlt: string;
     predictionsSoon: string;
+  };
+  myPredictions: {
+    pageTitle: string;
+    subtitle: string;
+    summary: string;
+    position: string;
+    notRanked: string;
+    rankUnavailable: string;
+    predicted: string;
+    viewRanking: string;
+    groupBy: string;
+    byDate: string;
+    byGroup: string;
+    jumpToOpen: string;
+    timeZone: string;
+    empty: string;
+    loadError: string;
+    matchNumber: string;
+    goalsOf: string;
+    yourPrediction: string;
+    noPrediction: string;
+    result: string;
+    pointsEarned: PluralForms;
+    states: {
+      open: string;
+      undecided: string;
+      awaiting: string;
+      postponed: string;
+      cancelled: string;
+      scoring: string;
+      exact: string;
+      correct: string;
+      wrong: string;
+      missed: string;
+    };
+    unsaved: string;
+    incomplete: string;
+    lostDraft: string;
+    lostIncompleteDraft: string;
+    save: string;
+    saving: string;
+    toSave: PluralForms;
+    incompleteCount: PluralForms;
+    nothingToSave: string;
+    saved: PluralForms;
+    rejected: PluralForms;
+    allRejected: string;
+    saveError: string;
+    sessionExpired: string;
+    rejections: Record<RejectionCode, string>;
+    rejectedUnknown: string;
   };
   scrollTop: string;
   alternates: AlternateSite[];
@@ -349,6 +408,81 @@ export const translations: Record<Locale, Translations> = {
       greeting: 'Olá, %name!',
       avatarAlt: 'Foto de %name',
       predictionsSoon: 'O formulário de palpites chega em breve.',
+    },
+    myPredictions: {
+      pageTitle: 'Palpites | Copa.Guru',
+      subtitle:
+        'Palpite até o início de cada jogo. Placar exato vale mais pontos.',
+      summary: 'Resumo dos seus palpites',
+      position: 'Posição',
+      notRanked: 'Ainda sem posição',
+      rankUnavailable: 'Indisponível',
+      predicted: 'Palpites feitos',
+      viewRanking: 'Ver ranking',
+      groupBy: 'Agrupar jogos',
+      byDate: 'Por data',
+      byGroup: 'Por grupo',
+      jumpToOpen: 'Ir para os próximos jogos',
+      timeZone: 'Horários no seu fuso ({zone}).',
+      empty: 'Os jogos ainda não foram divulgados.',
+      loadError: 'Não foi possível carregar seus palpites.',
+      matchNumber: 'Jogo {number}',
+      goalsOf: 'Gols de {team} no jogo {number}',
+      yourPrediction: 'Seu palpite',
+      noPrediction: 'Sem palpite',
+      result: 'Resultado',
+      pointsEarned: {
+        one: '+{count} ponto',
+        other: '+{count} pontos',
+      },
+      states: {
+        open: 'Aberto',
+        undecided: 'Times a definir',
+        awaiting: 'Aguardando resultado',
+        postponed: 'Adiado',
+        cancelled: 'Cancelado',
+        scoring: 'Calculando pontos',
+        exact: 'Placar exato',
+        correct: 'Acertou o resultado',
+        wrong: 'Errou',
+        missed: 'Encerrado',
+      },
+      unsaved: 'Alteração não salva',
+      incomplete: 'Preencha os dois placares para salvar',
+      lostDraft: 'O palpite {goals1} x {goals2} não foi salvo a tempo.',
+      lostIncompleteDraft: 'O palpite incompleto não foi salvo a tempo.',
+      save: 'Salvar palpites',
+      saving: 'Salvando...',
+      toSave: {
+        one: '{count} palpite para salvar',
+        other: '{count} palpites para salvar',
+      },
+      incompleteCount: {
+        one: '{count} palpite incompleto não será enviado',
+        other: '{count} palpites incompletos não serão enviados',
+      },
+      nothingToSave: 'Nenhuma alteração para salvar',
+      saved: {
+        one: '{count} palpite salvo.',
+        other: '{count} palpites salvos.',
+      },
+      rejected: {
+        one: '{count} não foi aceito:',
+        other: '{count} não foram aceitos:',
+      },
+      allRejected: 'Nenhum palpite foi salvo:',
+      saveError:
+        'Não foi possível salvar. Seus palpites continuam na tela, tente novamente.',
+      sessionExpired:
+        'Sua sessão expirou. Entre novamente para continuar: seus palpites não salvos foram mantidos.',
+      rejections: {
+        GOALS_REQUIRED: 'Preencha os dois placares.',
+        INVALID_SCORE: 'Use um placar de 0 a 99.',
+        MATCH_NOT_FOUND: 'Jogo não encontrado.',
+        PREDICTION_CLOSED: 'Os palpites para este jogo já foram encerrados.',
+        DUPLICATED_MATCH: 'Este jogo foi enviado mais de uma vez.',
+      },
+      rejectedUnknown: 'Este palpite não foi aceito.',
     },
     scrollTop: 'Voltar ao topo',
     alternates: [
@@ -528,6 +662,81 @@ export const translations: Record<Locale, Translations> = {
       greeting: 'Hi, %name!',
       avatarAlt: 'Photo of %name',
       predictionsSoon: 'The predictions form is coming soon.',
+    },
+    myPredictions: {
+      pageTitle: 'Predictions | Copa.Guru',
+      subtitle:
+        'Predict until each match starts. Exact scores are worth more points.',
+      summary: 'Summary of your predictions',
+      position: 'Position',
+      notRanked: 'Not ranked yet',
+      rankUnavailable: 'Unavailable',
+      predicted: 'Predictions made',
+      viewRanking: 'View leaderboard',
+      groupBy: 'Group matches',
+      byDate: 'By date',
+      byGroup: 'By group',
+      jumpToOpen: 'Go to upcoming matches',
+      timeZone: 'Times in your time zone ({zone}).',
+      empty: 'The matches have not been announced yet.',
+      loadError: 'Could not load your predictions.',
+      matchNumber: 'Match {number}',
+      goalsOf: 'Goals for {team} in match {number}',
+      yourPrediction: 'Your prediction',
+      noPrediction: 'No prediction',
+      result: 'Result',
+      pointsEarned: {
+        one: '+{count} point',
+        other: '+{count} points',
+      },
+      states: {
+        open: 'Open',
+        undecided: 'Teams to be decided',
+        awaiting: 'Awaiting result',
+        postponed: 'Postponed',
+        cancelled: 'Cancelled',
+        scoring: 'Calculating points',
+        exact: 'Exact score',
+        correct: 'Correct result',
+        wrong: 'Wrong',
+        missed: 'Finished',
+      },
+      unsaved: 'Unsaved change',
+      incomplete: 'Fill in both scores to save',
+      lostDraft: 'The prediction {goals1} x {goals2} was not saved in time.',
+      lostIncompleteDraft: 'The incomplete prediction was not saved in time.',
+      save: 'Save predictions',
+      saving: 'Saving...',
+      toSave: {
+        one: '{count} prediction to save',
+        other: '{count} predictions to save',
+      },
+      incompleteCount: {
+        one: '{count} incomplete prediction will not be sent',
+        other: '{count} incomplete predictions will not be sent',
+      },
+      nothingToSave: 'No changes to save',
+      saved: {
+        one: '{count} prediction saved.',
+        other: '{count} predictions saved.',
+      },
+      rejected: {
+        one: '{count} was not accepted:',
+        other: '{count} were not accepted:',
+      },
+      allRejected: 'No predictions were saved:',
+      saveError:
+        'Could not save. Your predictions are still on the screen, please try again.',
+      sessionExpired:
+        'Your session has expired. Sign in again to continue: your unsaved predictions were kept.',
+      rejections: {
+        GOALS_REQUIRED: 'Fill in both scores.',
+        INVALID_SCORE: 'Use a score from 0 to 99.',
+        MATCH_NOT_FOUND: 'Match not found.',
+        PREDICTION_CLOSED: 'Predictions for this match are closed.',
+        DUPLICATED_MATCH: 'This match was sent more than once.',
+      },
+      rejectedUnknown: 'This prediction was not accepted.',
     },
     scrollTop: 'Back to top',
     alternates: [
@@ -710,6 +919,82 @@ export const translations: Record<Locale, Translations> = {
       greeting: '¡Hola, %name!',
       avatarAlt: 'Foto de %name',
       predictionsSoon: 'El formulario de pronósticos llegará pronto.',
+    },
+    myPredictions: {
+      pageTitle: 'Pronósticos | Copa.Guru',
+      subtitle:
+        'Pronostica hasta el inicio de cada partido. El marcador exacto vale más puntos.',
+      summary: 'Resumen de tus pronósticos',
+      position: 'Posición',
+      notRanked: 'Aún sin posición',
+      rankUnavailable: 'No disponible',
+      predicted: 'Pronósticos hechos',
+      viewRanking: 'Ver clasificación',
+      groupBy: 'Agrupar partidos',
+      byDate: 'Por fecha',
+      byGroup: 'Por grupo',
+      jumpToOpen: 'Ir a los próximos partidos',
+      timeZone: 'Horarios en tu zona horaria ({zone}).',
+      empty: 'Los partidos todavía no se han anunciado.',
+      loadError: 'No se pudieron cargar tus pronósticos.',
+      matchNumber: 'Partido {number}',
+      goalsOf: 'Goles de {team} en el partido {number}',
+      yourPrediction: 'Tu pronóstico',
+      noPrediction: 'Sin pronóstico',
+      result: 'Resultado',
+      pointsEarned: {
+        one: '+{count} punto',
+        other: '+{count} puntos',
+      },
+      states: {
+        open: 'Abierto',
+        undecided: 'Equipos por definir',
+        awaiting: 'Esperando resultado',
+        postponed: 'Aplazado',
+        cancelled: 'Cancelado',
+        scoring: 'Calculando puntos',
+        exact: 'Marcador exacto',
+        correct: 'Resultado acertado',
+        wrong: 'Fallaste',
+        missed: 'Finalizado',
+      },
+      unsaved: 'Cambio sin guardar',
+      incomplete: 'Completa los dos marcadores para guardar',
+      lostDraft: 'El pronóstico {goals1} x {goals2} no se guardó a tiempo.',
+      lostIncompleteDraft: 'El pronóstico incompleto no se guardó a tiempo.',
+      save: 'Guardar pronósticos',
+      saving: 'Guardando...',
+      toSave: {
+        one: '{count} pronóstico para guardar',
+        other: '{count} pronósticos para guardar',
+      },
+      incompleteCount: {
+        one: '{count} pronóstico incompleto no se enviará',
+        other: '{count} pronósticos incompletos no se enviarán',
+      },
+      nothingToSave: 'No hay cambios para guardar',
+      saved: {
+        one: '{count} pronóstico guardado.',
+        other: '{count} pronósticos guardados.',
+      },
+      rejected: {
+        one: '{count} no fue aceptado:',
+        other: '{count} no fueron aceptados:',
+      },
+      allRejected: 'No se guardó ningún pronóstico:',
+      saveError:
+        'No se pudo guardar. Tus pronósticos siguen en la pantalla, inténtalo de nuevo.',
+      sessionExpired:
+        'Tu sesión ha expirado. Entra de nuevo para continuar: tus pronósticos sin guardar se conservaron.',
+      rejections: {
+        GOALS_REQUIRED: 'Completa los dos marcadores.',
+        INVALID_SCORE: 'Usa un marcador de 0 a 99.',
+        MATCH_NOT_FOUND: 'Partido no encontrado.',
+        PREDICTION_CLOSED:
+          'Los pronósticos para este partido ya están cerrados.',
+        DUPLICATED_MATCH: 'Este partido se envió más de una vez.',
+      },
+      rejectedUnknown: 'Este pronóstico no fue aceptado.',
     },
     scrollTop: 'Volver arriba',
     alternates: [
