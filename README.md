@@ -60,7 +60,7 @@ Plataforma interativa de palpites para a Copa do Mundo FIFA 2026. Faça previsõ
 | Camada         | Tecnologia                                       |
 |----------------|--------------------------------------------------|
 | Linguagem      | Go 1.25                                          |
-| Runtime        | AWS Lambda (`provided.al2`)                      |
+| Runtime        | AWS Lambda (`provided.al2023`)                   |
 | API            | AWS API Gateway (HttpApi)                        |
 | IaC            | AWS SAM                                          |
 | Banco de Dados | MongoDB 7                                        |
