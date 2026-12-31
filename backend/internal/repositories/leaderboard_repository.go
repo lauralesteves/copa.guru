@@ -5,6 +5,7 @@ package repositories
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/lauralesteves/copa-guru-backend/internal/config"
@@ -77,19 +78,21 @@ func (r *leaderboardRepository) GetByUserID(userID bson.ObjectID) (*models.Leade
 	return &entry, nil
 }
 
-// ReplaceAll drops the entire leaderboard collection and inserts the new entries.
-// Used by rebuild_leaderboard worker to atomically replace the ranking after scoring.
-// Recreates indexes after insertion. If entries is empty, only drops the collection.
+// ReplaceAll replaces the whole leaderboard with the given entries. If entries is
+// empty, it only drops the collection.
+//
+// The entries and their indexes are written to a staging collection, which is
+// then renamed over the leaderboard. The rename is atomic, so readers never get
+// an empty or partial ranking (a read in flight during the swap may fail with
+// QueryPlanKilled) and a failed run keeps the previous one. Each call
+// has its own staging collection, so concurrent rebuilds (two matches finishing
+// together, a retry, the daily schedule) never mix entries: the last one wins.
 func (r *leaderboardRepository) ReplaceAll(entries []*models.LeaderboardEntry) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	if err := r.collection.Drop(ctx); err != nil {
-		return err
-	}
-
 	if len(entries) == 0 {
-		return nil
+		return r.collection.Drop(ctx)
 	}
 
 	now := time.Now()
@@ -100,11 +103,34 @@ func (r *leaderboardRepository) ReplaceAll(entries []*models.LeaderboardEntry) e
 		docs[i] = e
 	}
 
-	if _, err := r.collection.InsertMany(ctx, docs); err != nil {
+	staging := r.collection.Database().Collection(r.collection.Name() + "_staging_" + bson.NewObjectID().Hex())
+	if err := r.publish(ctx, staging, docs); err != nil {
+		// ctx may have expired, so the cleanup has its own deadline.
+		dropCtx, dropCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer dropCancel()
+		if dropErr := staging.Drop(dropCtx); dropErr != nil {
+			slog.Warn("failed to drop leaderboard staging collection", "collection", staging.Name(), "error", dropErr)
+		}
+		return err
+	}
+	return nil
+}
+
+// publish fills staging with docs and renames it over the leaderboard.
+func (r *leaderboardRepository) publish(ctx context.Context, staging *mongo.Collection, docs []interface{}) error {
+	if _, err := staging.InsertMany(ctx, docs); err != nil {
+		return err
+	}
+	if err := ensureLeaderboardIndexes(ctx, staging); err != nil {
 		return err
 	}
 
-	return r.ensureIndexes(ctx)
+	dbName := r.collection.Database().Name()
+	return r.collection.Database().Client().Database("admin").RunCommand(ctx, bson.D{
+		{Key: "renameCollection", Value: dbName + "." + staging.Name()},
+		{Key: "to", Value: dbName + "." + r.collection.Name()},
+		{Key: "dropTarget", Value: true},
+	}).Err()
 }
 
 // Count returns the total number of entries in the leaderboard.
@@ -115,9 +141,9 @@ func (r *leaderboardRepository) Count() (int64, error) {
 	return r.collection.CountDocuments(ctx, bson.M{})
 }
 
-// ensureIndexes creates indexes for userId (unique), scoring tiebreakers
+// ensureLeaderboardIndexes creates indexes for userId (unique), scoring tiebreakers
 // (totalPoints desc + exactScores desc), and rank ordering.
-func (r *leaderboardRepository) ensureIndexes(ctx context.Context) error {
+func ensureLeaderboardIndexes(ctx context.Context, collection *mongo.Collection) error {
 	indexes := []mongo.IndexModel{
 		{
 			Keys:    bson.D{{Key: "userId", Value: 1}},
@@ -134,6 +160,6 @@ func (r *leaderboardRepository) ensureIndexes(ctx context.Context) error {
 		},
 	}
 
-	_, err := r.collection.Indexes().CreateMany(ctx, indexes)
+	_, err := collection.Indexes().CreateMany(ctx, indexes)
 	return err
 }
