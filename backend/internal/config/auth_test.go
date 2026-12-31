@@ -46,3 +46,25 @@ func TestGetGoogleClientSecret_FromEnv(t *testing.T) {
 		t.Errorf("GetGoogleClientSecret() = %q, want %q", got, "secret-456")
 	}
 }
+
+func TestGetAdminCredentials_EmptyByDefault(t *testing.T) {
+	t.Setenv("ADMIN_USER", "")
+	t.Setenv("ADMIN_PASSWORD", "")
+	if got := GetAdminUser(); got != "" {
+		t.Errorf("GetAdminUser() = %q, want empty", got)
+	}
+	if got := GetAdminPassword(); got != "" {
+		t.Errorf("GetAdminPassword() = %q, want empty", got)
+	}
+}
+
+func TestGetAdminCredentials_FromEnv(t *testing.T) {
+	t.Setenv("ADMIN_USER", "admin")
+	t.Setenv("ADMIN_PASSWORD", "s3cret")
+	if got := GetAdminUser(); got != "admin" {
+		t.Errorf("GetAdminUser() = %q, want %q", got, "admin")
+	}
+	if got := GetAdminPassword(); got != "s3cret" {
+		t.Errorf("GetAdminPassword() = %q, want %q", got, "s3cret")
+	}
+}

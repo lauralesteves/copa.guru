@@ -64,6 +64,53 @@ func TestGetLeaderboard_WithPagination(t *testing.T) {
 	}
 }
 
+func TestGetLeaderboard_Offset(t *testing.T) {
+	tests := []struct {
+		name   string
+		offset string
+		want   int64
+	}{
+		{"zero", "0", 0},
+		{"beyond 100", "120", 120},
+		{"large", "100000", 100000},
+		{"negative", "-5", 0},
+		{"invalid", "abc", 0},
+		{"empty", "", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl, mockSvc, controller := setupLeaderboardController(t)
+			defer ctrl.Finish()
+
+			mockSvc.EXPECT().GetLeaderboard(int64(20), tt.want).Return([]*models.LeaderboardEntry{}, int64(0), nil)
+
+			req := events.APIGatewayProxyRequest{
+				QueryStringParameters: map[string]string{"offset": tt.offset},
+			}
+			resp, _ := controller.GetLeaderboard(req)
+			if resp.StatusCode != 200 {
+				t.Errorf("StatusCode = %d, want 200", resp.StatusCode)
+			}
+		})
+	}
+}
+
+func TestGetLeaderboard_LimitStillClamped(t *testing.T) {
+	ctrl, mockSvc, controller := setupLeaderboardController(t)
+	defer ctrl.Finish()
+
+	// Out-of-range limit falls back to the default; offset is kept.
+	mockSvc.EXPECT().GetLeaderboard(int64(20), int64(140)).Return([]*models.LeaderboardEntry{}, int64(0), nil)
+
+	req := events.APIGatewayProxyRequest{
+		QueryStringParameters: map[string]string{"limit": "500", "offset": "140"},
+	}
+	resp, _ := controller.GetLeaderboard(req)
+	if resp.StatusCode != 200 {
+		t.Errorf("StatusCode = %d, want 200", resp.StatusCode)
+	}
+}
+
 func TestGetLeaderboard_ServiceError(t *testing.T) {
 	ctrl, mockSvc, controller := setupLeaderboardController(t)
 	defer ctrl.Finish()

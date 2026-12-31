@@ -42,6 +42,22 @@ func (m *MockMatchRepository) EXPECT() *MockMatchRepositoryMockRecorder {
 	return m.recorder
 }
 
+// BulkSyncExternal mocks base method.
+func (m *MockMatchRepository) BulkSyncExternal(matches []*models.Match) (int, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BulkSyncExternal", matches)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// BulkSyncExternal indicates an expected call of BulkSyncExternal.
+func (mr *MockMatchRepositoryMockRecorder) BulkSyncExternal(matches any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BulkSyncExternal", reflect.TypeOf((*MockMatchRepository)(nil).BulkSyncExternal), matches)
+}
+
 // BulkUpsert mocks base method.
 func (m *MockMatchRepository) BulkUpsert(matches []*models.Match) (int, int, error) {
 	m.ctrl.T.Helper()
@@ -175,6 +191,20 @@ func (m *MockMatchRepository) UpdateResult(matchNumber, goals1, goals2 int, stat
 func (mr *MockMatchRepositoryMockRecorder) UpdateResult(matchNumber, goals1, goals2, status any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateResult", reflect.TypeOf((*MockMatchRepository)(nil).UpdateResult), matchNumber, goals1, goals2, status)
+}
+
+// UpdateStatus mocks base method.
+func (m *MockMatchRepository) UpdateStatus(matchNumber int, status models.MatchStatus) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateStatus", matchNumber, status)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateStatus indicates an expected call of UpdateStatus.
+func (mr *MockMatchRepositoryMockRecorder) UpdateStatus(matchNumber, status any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateStatus", reflect.TypeOf((*MockMatchRepository)(nil).UpdateStatus), matchNumber, status)
 }
 
 // UpsertByMatchNumber mocks base method.

@@ -12,6 +12,7 @@
     "prepare": "cp ../scripts/pre-push ../.git/hooks/pre-push && chmod +x ../.git/hooks/pre-push"
   },
   "dependencies": {
+    "@react-oauth/google": "^0.13.5",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
     "d3-chord": "^3.0.1",
@@ -32,6 +33,8 @@
   "devDependencies": {
     "@biomejs/biome": "^1.9.0",
     "@tailwindcss/vite": "^4.1.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/d3-chord": "^3.0.6",
     "@types/d3-drag": "^3.0.7",
     "@types/d3-force": "^3.0.10",
@@ -45,6 +48,7 @@
     "@types/react-dom": "^19.1.0",
     "@types/three": "^0.183.1",
     "@vitejs/plugin-react-swc": "^4.2.0",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.7.0",
     "vite": "^6.3.0",

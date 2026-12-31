@@ -2,6 +2,7 @@ package middlewares
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -38,6 +39,22 @@ func authRequest(headers map[string]string) events.APIGatewayCustomAuthorizerReq
 	}
 }
 
+// assertBearerUnauthorized checks the authorizer fails with the exact
+// "Unauthorized" error, which API Gateway maps to HTTP 401.
+func assertBearerUnauthorized(t *testing.T, req events.APIGatewayCustomAuthorizerRequestTypeRequest) {
+	t.Helper()
+	resp, err := AuthorizeBearer(context.Background(), req)
+	if !errors.Is(err, ErrAuthorizerUnauthorized) {
+		t.Fatalf("err = %v, want ErrAuthorizerUnauthorized", err)
+	}
+	if err.Error() != "Unauthorized" {
+		t.Errorf("err.Error() = %q, want %q", err.Error(), "Unauthorized")
+	}
+	if len(resp.PolicyDocument.Statement) != 0 {
+		t.Errorf("unexpected policy: %+v", resp.PolicyDocument)
+	}
+}
+
 func TestAuthorizeBearer_Valid(t *testing.T) {
 	secret := "copa-guru-local-jwt-secret-key"
 	t.Setenv("AUTH_JWT_SECRET", secret)
@@ -54,24 +71,12 @@ func TestAuthorizeBearer_Valid(t *testing.T) {
 
 func TestAuthorizeBearer_NoHeader(t *testing.T) {
 	req := authRequest(map[string]string{})
-	resp, err := AuthorizeBearer(context.Background(), req)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.PolicyDocument.Statement[0].Effect != "Deny" {
-		t.Errorf("Effect = %q, want Deny", resp.PolicyDocument.Statement[0].Effect)
-	}
+	assertBearerUnauthorized(t, req)
 }
 
 func TestAuthorizeBearer_NoBearerPrefix(t *testing.T) {
 	req := authRequest(map[string]string{"Authorization": "Basic abc123"})
-	resp, err := AuthorizeBearer(context.Background(), req)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.PolicyDocument.Statement[0].Effect != "Deny" {
-		t.Errorf("Effect = %q, want Deny", resp.PolicyDocument.Statement[0].Effect)
-	}
+	assertBearerUnauthorized(t, req)
 }
 
 func TestAuthorizeBearer_ExpiredToken(t *testing.T) {
@@ -79,52 +84,28 @@ func TestAuthorizeBearer_ExpiredToken(t *testing.T) {
 	t.Setenv("AUTH_JWT_SECRET", secret)
 
 	req := authRequest(map[string]string{"Authorization": "Bearer " + expiredToken(secret)})
-	resp, err := AuthorizeBearer(context.Background(), req)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.PolicyDocument.Statement[0].Effect != "Deny" {
-		t.Errorf("Effect = %q, want Deny", resp.PolicyDocument.Statement[0].Effect)
-	}
+	assertBearerUnauthorized(t, req)
 }
 
 func TestAuthorizeBearer_InvalidToken(t *testing.T) {
 	t.Setenv("AUTH_JWT_SECRET", "copa-guru-local-jwt-secret-key")
 
 	req := authRequest(map[string]string{"Authorization": "Bearer not-a-real-token"})
-	resp, err := AuthorizeBearer(context.Background(), req)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.PolicyDocument.Statement[0].Effect != "Deny" {
-		t.Errorf("Effect = %q, want Deny", resp.PolicyDocument.Statement[0].Effect)
-	}
+	assertBearerUnauthorized(t, req)
 }
 
 func TestAuthorizeBearer_WrongSecret(t *testing.T) {
 	t.Setenv("AUTH_JWT_SECRET", "correct-secret")
 
 	req := authRequest(map[string]string{"Authorization": "Bearer " + validToken("wrong-secret")})
-	resp, err := AuthorizeBearer(context.Background(), req)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.PolicyDocument.Statement[0].Effect != "Deny" {
-		t.Errorf("Effect = %q, want Deny", resp.PolicyDocument.Statement[0].Effect)
-	}
+	assertBearerUnauthorized(t, req)
 }
 
 func TestAuthorizeBearer_EmptySecret(t *testing.T) {
 	t.Setenv("AUTH_JWT_SECRET", "")
 
 	req := authRequest(map[string]string{"Authorization": "Bearer " + validToken("any")})
-	resp, err := AuthorizeBearer(context.Background(), req)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.PolicyDocument.Statement[0].Effect != "Deny" {
-		t.Errorf("Effect = %q, want Deny", resp.PolicyDocument.Statement[0].Effect)
-	}
+	assertBearerUnauthorized(t, req)
 }
 
 func TestAuthorizeBearer_XAuthHeader(t *testing.T) {

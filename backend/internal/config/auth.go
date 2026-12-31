@@ -20,3 +20,15 @@ func GetGoogleClientID() string {
 func GetGoogleClientSecret() string {
 	return os.Getenv("GOOGLE_CLIENT_SECRET")
 }
+
+// GetAdminUser returns the user accepted by the basic authorizer. There is no
+// default: when unset, every admin request is denied.
+func GetAdminUser() string {
+	return os.Getenv("ADMIN_USER")
+}
+
+// GetAdminPassword returns the password accepted by the basic authorizer.
+// There is no default: when unset, every admin request is denied.
+func GetAdminPassword() string {
+	return os.Getenv("ADMIN_PASSWORD")
+}

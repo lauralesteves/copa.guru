@@ -17,8 +17,8 @@ func TestSuccessResponse_WithData(t *testing.T) {
 	if resp.Headers["Content-Type"] != "application/json" {
 		t.Error("missing Content-Type header")
 	}
-	if resp.Headers["Access-Control-Allow-Origin"] != "*" {
-		t.Error("missing CORS header")
+	if _, ok := resp.Headers["Access-Control-Allow-Origin"]; ok {
+		t.Error("Access-Control-Allow-Origin must be set by WithCors, not by the response helper")
 	}
 
 	var body map[string]string
@@ -136,12 +136,21 @@ func TestAllResponses_HaveCorsHeaders(t *testing.T) {
 	for _, tc := range responses {
 		t.Run(tc.name, func(t *testing.T) {
 			headers := tc.resp()
-			if headers["Access-Control-Allow-Origin"] != "*" {
-				t.Error("missing Access-Control-Allow-Origin")
+			if headers["Content-Type"] != "application/json" {
+				t.Error("missing Content-Type")
 			}
 			if headers["Access-Control-Allow-Methods"] == "" {
 				t.Error("missing Access-Control-Allow-Methods")
 			}
 		})
+	}
+}
+
+func TestResponses_DoNotShareHeaderMaps(t *testing.T) {
+	a := SuccessResponse(nil, 200)
+	b := SuccessResponse(nil, 200)
+	a.Headers["X-Test"] = "1"
+	if _, ok := b.Headers["X-Test"]; ok {
+		t.Error("responses share the same header map")
 	}
 }

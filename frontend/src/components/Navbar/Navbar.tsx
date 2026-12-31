@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../hooks/useAuth';
 import { useLocale } from '../../i18n/LocaleContext';
+import { LOGIN_REDIRECT_PATH } from '../../lib/googleAuth';
+import { UserAvatar } from '../Auth/UserAvatar';
 import { LanguageFlag } from './LanguageFlag';
 import { MobileMenu } from './MobileMenu';
 import { NavLinks } from './NavLinks';
 import { SocialIcons } from './SocialIcons';
+import { UserMenu } from './UserMenu';
 
 interface NavbarProps {
   onLogoTap?: () => void;
@@ -13,6 +17,7 @@ interface NavbarProps {
 export function Navbar({ onLogoTap }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const { basePath } = useLocale();
+  const { user } = useAuth();
 
   useEffect(() => {
     function handleScroll() {
@@ -55,9 +60,20 @@ export function Navbar({ onLogoTap }: NavbarProps) {
           <SocialIcons />
           <div className="border-l border-white/20 h-5" />
           <LanguageFlag />
+          {user && (
+            <>
+              <div className="border-l border-white/20 h-5" />
+              <UserMenu />
+            </>
+          )}
         </div>
 
-        <div className="ml-auto md:hidden">
+        <div className="ml-auto md:hidden flex items-center gap-2">
+          {user && (
+            <Link to={LOGIN_REDIRECT_PATH} aria-label={user.name}>
+              <UserAvatar user={user} />
+            </Link>
+          )}
           <MobileMenu />
         </div>
       </div>
