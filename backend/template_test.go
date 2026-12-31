@@ -34,11 +34,13 @@ var expectedRouteAuth = map[string]string{
 	"GET /leaderboard/{userId}":               "NONE",
 	"GET /matches":                            "NONE",
 	"GET /matches/{matchNumber}":              "NONE",
+	"PUT /predictions/batch":                  "BearerTokenAuthorizer",
+	"GET /predictions/me":                     "BearerTokenAuthorizer",
+	"GET /predictions/match/{matchNumber}":    "NONE",
 	"PUT /admin/matches/{matchNumber}/result": "BasicAuthorizer",
 }
 
 // strictRoutes must have a throttling override below the stage default.
-// PUT /predictions/batch (issue #25) is enforced as soon as it is added.
 var strictRoutes = []string{
 	"POST /auth/google",
 	"POST /auth/refresh",

@@ -139,6 +139,16 @@ Parameters:
     Description: Burst allowed on the admin routes.
     Default: 5
     MinValue: 1
+  PredictionsThrottlingRateLimit:
+    Type: Number
+    Description: Requests per second allowed on PUT /predictions/batch.
+    Default: 20
+    MinValue: 1
+  PredictionsThrottlingBurstLimit:
+    Type: Number
+    Description: Burst allowed on PUT /predictions/batch.
+    Default: 40
+    MinValue: 1
   CorsAllowedOrigins:
     Type: CommaDelimitedList
     Description: Origins allowed to call the API from a browser (exact scheme://host[:port], comma separated; "*" allows any origin).
@@ -209,6 +219,10 @@ Resources:
           HttpMethod: PUT
           ThrottlingRateLimit: !Ref AdminThrottlingRateLimit
           ThrottlingBurstLimit: !Ref AdminThrottlingBurstLimit
+        - ResourcePath: "/predictions~1batch"
+          HttpMethod: PUT
+          ThrottlingRateLimit: !Ref PredictionsThrottlingRateLimit
+          ThrottlingBurstLimit: !Ref PredictionsThrottlingBurstLimit
 
   # Custom domain (api.copa.guru). Edge-optimized like CopaGuruApi, so the
   # certificate must live in us-east-1 (the stack region).
@@ -371,6 +385,30 @@ Resources:
           Type: Api
           Properties:
             Path: /matches/{matchNumber}
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        PredictionsBatch:
+          Type: Api
+          Properties:
+            Path: /predictions/batch
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        PredictionsMe:
+          Type: Api
+          Properties:
+            Path: /predictions/me
+            Method: options
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+        PredictionsMatch:
+          Type: Api
+          Properties:
+            Path: /predictions/match/{matchNumber}
             Method: options
             RestApiId: !Ref CopaGuruApi
             Auth:
@@ -582,6 +620,69 @@ Resources:
           Type: Api
           Properties:
             Path: /matches/{matchNumber}
+            Method: get
+            RestApiId: !Ref CopaGuruApi
+            Auth:
+              Authorizer: NONE
+
+  BatchUpsertPredictionsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-predictions-batch-upsert
+      Handler: bootstrap
+      CodeUri: lambdas/api/predictions/batch_upsert
+      Timeout: 30
+      Environment:
+        Variables:
+          MONGODB_DSN: !Ref MongoDBDSN
+          MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /predictions/batch
+            Method: put
+            RestApiId: !Ref CopaGuruApi
+
+  ListMyPredictionsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-predictions-list-mine
+      Handler: bootstrap
+      CodeUri: lambdas/api/predictions/list_mine
+      Environment:
+        Variables:
+          MONGODB_DSN: !Ref MongoDBDSN
+          MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /predictions/me
+            Method: get
+            RestApiId: !Ref CopaGuruApi
+
+  ListMatchPredictionsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: copa-guru-predictions-list-by-match
+      Handler: bootstrap
+      CodeUri: lambdas/api/predictions/list_by_match
+      Environment:
+        Variables:
+          MONGODB_DSN: !Ref MongoDBDSN
+          MONGODB_DATABASE_NAME: !Ref MongoDBDatabaseName
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /predictions/match/{matchNumber}
             Method: get
             RestApiId: !Ref CopaGuruApi
             Auth:
